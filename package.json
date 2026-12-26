@@ -1,0 +1,20 @@
+{
+  "name": "shm-livdub-ai",
+  "version": "1.1.6",
+  "private": true,
+  "type": "module",
+  "description": "Sh.M LiveDub AI - live AI dubbing extension for Chrome (MV3)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node tools/check.mjs",
+    "icons": "node tools/make-icons.mjs",
+    "zip": "node tools/pack.mjs",
+    "ico": "node tools/make-ico.mjs",
+    "build:linux": "bash installer/linux/build-linux.sh",
+    "build:android": "bash android/build-apk.sh",
+    "build:windows": "cmd /c installer\\windows\\build-setup.bat",
+    "runtime": "node runtime/bin/livdub-runtime.js serve",
+    "runtime:detect": "node runtime/bin/livdub-runtime.js detect",
+    "runtime:recommend": "node runtime/bin/livdub-runtime.js recommend"
+  }
+}

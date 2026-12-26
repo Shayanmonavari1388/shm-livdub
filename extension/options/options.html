@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sh.M LiveDub AI — Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <img src="../icons/icon48.png" alt="" width="34" height="34" />
+          <div>
+            <strong>Sh.M LiveDub AI</strong>
+            <span class="muted" data-i18n="app.tagline">Live AI video dubbing</span>
+          </div>
+        </div>
+        <nav class="nav" id="nav">
+          <button data-section="keys" class="active" data-i18n="options.nav.keys">API keys</button>
+          <button data-section="engine" data-i18n="options.nav.engine">AI engine</button>
+          <button data-section="translation" data-i18n="options.nav.translation">Translation</button>
+          <button data-section="media" data-i18n="options.nav.media">Audio and subtitles</button>
+          <button data-section="advanced" data-i18n="options.nav.advanced">Advanced</button>
+          <button data-section="diagnostics" data-i18n="options.nav.diagnostics">Diagnostics</button>
+        </nav>
+        <div class="side-foot">
+          <label class="inline">
+            <span data-i18n="lang.label">Interface language</span>
+            <select id="uiLang">
+              <option value="fa">فارسی</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <small class="muted" id="extVersion">v1.0.0</small>
+          <a
+            id="creatorLink"
+            class="creator"
+            href="https://shayanmonavari.ir/"
+            target="_blank"
+            rel="noopener"
+            data-i18n-title="creator.title"
+            data-i18n="creator.site"
+            >وب‌سایت سازنده</a
+          >
+        </div>
+      </aside>
+
+      <main class="content">
+        <div id="toast" class="toast"></div>
+
+        <!-- KEYS -->
+        <section id="sec-engine" class="section">
+          <header class="section-head">
+            <h2 data-i18n="options.nav.engine">AI engine</h2>
+            <p class="muted" data-i18n="engine.intro">Choose where each step of the dub runs.</p>
+          </header>
+          <div class="panel">
+            <div class="inline wide">
+              <span data-i18n="engine.mode">Engine mode</span>
+              <div class="seg" id="engineModeSeg">
+                <button type="button" data-value="online" data-i18n="engine.online">Online AI</button>
+                <button type="button" data-value="local" data-i18n="engine.local">Local AI</button>
+                <button type="button" data-value="hybrid" data-i18n="engine.hybrid">Hybrid AI</button>
+              </div>
+              <small class="muted" id="engineHint"></small>
+            </div>
+            <div class="form-grid" id="hybridStages">
+              <label class="inline">
+                <span data-i18n="engine.stt">Speech recognition</span>
+                <select id="stage_stt"><option value="local" data-i18n="engine.local">Local</option><option value="online" data-i18n="engine.online">Online</option></select>
+              </label>
+              <label class="inline">
+                <span data-i18n="engine.translate">Translation</span>
+                <select id="stage_translate"><option value="local" data-i18n="engine.local">Local</option><option value="online" data-i18n="engine.online">Online</option></select>
+              </label>
+              <label class="inline">
+                <span data-i18n="engine.tts">Voice</span>
+                <select id="stage_tts"><option value="local" data-i18n="engine.local">Local</option><option value="online" data-i18n="engine.online">Online</option></select>
+              </label>
+            </div>
+            <div class="inline wide">
+              <span data-i18n="engine.profile">Quality profile</span>
+              <div class="seg" id="engineProfileSeg">
+                <button type="button" data-value="auto" data-i18n="engine.profile_auto">Automatic</button>
+                <button type="button" data-value="performance" data-i18n="engine.profile_performance">Fast</button>
+                <button type="button" data-value="balanced" data-i18n="engine.profile_balanced">Balanced</button>
+                <button type="button" data-value="quality" data-i18n="engine.profile_quality">Best quality</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="localBox">
+            <h3 class="sub-head" data-i18n="engine.runtime">Local runtime</h3>
+            <div class="panel">
+              <div class="runtime-line" id="runtimeStatus"></div>
+              <label class="inline">
+                <span data-i18n="engine.runtimeUrl">Runtime address</span>
+                <input id="runtimeUrl" type="text" />
+              </label>
+              <label class="inline">
+                <span data-i18n="engine.pairCode">Pairing code from the runtime window</span>
+                <input id="runtimePairCode" type="text" inputmode="numeric" maxlength="6" />
+              </label>
+              <div class="row">
+                <b id="runtimeState" class="chip">—</b>
+                <span id="engineReady" class="chip">—</span>
+              </div>
+              <div class="row">
+                <button id="pairRuntime" class="btn" data-i18n="engine.pair">Pair</button>
+                <button id="detectHardware" class="btn" data-i18n="engine.detect">Detect my hardware</button>
+                <button id="refreshEngine" class="btn" data-i18n="engine.refresh">Refresh</button>
+              </div>
+              <div id="hardwareBox" class="panel-inner muted"></div>
+              <div id="planBox" class="plans"></div>
+              <div id="installBox"></div>
+              <h3 class="sub-head" data-i18n="engine.manager">Local models</h3>
+              <div id="modelBox" class="panel-inner muted"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="sec-keys" class="section active">
+          <header class="section-head">
+            <h2 data-i18n="options.nav.keys">API keys</h2>
+            <p class="muted" data-i18n="keys.hint">
+              Keys stay on this device, encrypted, and go only to their own provider.
+            </p>
+          </header>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3 data-i18n="btn.add">Add key</h3>
+              <span id="keyFormMode" class="badge hidden"></span>
+            </div>
+            <form id="keyForm" class="form-grid" autocomplete="off">
+              <label class="inline wide">
+                <span data-i18n="label.key">API key</span>
+                <input id="keySecret" type="password" maxlength="512" placeholder="AIza…" />
+                <small class="muted" data-i18n="keys.quickHint">
+                  Paste only the key. The extension finds the provider and model the key can use.
+                </small>
+              </label>
+              <div class="form-actions wide">
+                <button type="submit" class="primary" id="keySaveBtn" data-i18n="btn.add">Add key</button>
+                <button type="button" class="ghost" id="keyCancelBtn" data-i18n="btn.cancel">Cancel</button>
+              </div>
+              <details class="wide manual" id="keyManual">
+                <summary data-i18n="keys.manual">Manual settings (name, provider, model)</summary>
+                <div class="form-grid">
+                  <label class="inline">
+                    <span data-i18n="label.name">Key name</span>
+                    <input id="keyName" type="text" maxlength="60" placeholder="Work key" />
+                  </label>
+                  <label class="inline">
+                    <span data-i18n="label.provider">Provider</span>
+                    <select id="keyProvider"></select>
+                  </label>
+                  <label class="inline wide">
+                    <span data-i18n="label.model">Model</span>
+                    <input id="keyModel" type="text" maxlength="120" list="modelList" placeholder="gemini-3.5-live-translate-preview" />
+                    <small class="muted" id="modelHint" data-i18n="keys.hintText">The first and last four characters are shown.</small>
+                  </label>
+                  <datalist id="modelList"></datalist>
+                </div>
+              </details>
+            </form>
+          </div>
+
+          <div id="keysList" class="stack"></div>
+        </section>
+
+        <!-- TRANSLATION -->
+        <section id="sec-translation" class="section">
+          <header class="section-head">
+            <h2 data-i18n="options.nav.translation">Translation</h2>
+            <p class="muted" data-i18n="translation.hint">The target language is what you hear and read.</p>
+          </header>
+          <div class="panel form-grid">
+            <label class="inline">
+              <span data-i18n="label.source">Source language</span>
+              <select id="sourceLang" data-path="session.sourceLang"></select>
+            </label>
+            <label class="inline">
+              <span data-i18n="label.target">Target language</span>
+              <select id="targetLang" data-path="session.targetLang"></select>
+            </label>
+            <label class="inline">
+              <span data-i18n="label.provider">Provider</span>
+              <select id="defaultProvider" data-path="session.providerId"></select>
+            </label>
+            <label class="inline">
+              <span data-i18n="label.model">Model</span>
+              <input id="defaultModel" type="text" data-path="session.model" list="modelList" />
+            </label>
+            <label class="inline wide">
+              <span data-i18n="translation.glossary">Instruction or glossary</span>
+              <textarea id="glossary" rows="3" data-path="session.systemInstruction" maxlength="2000"></textarea>
+              <small class="muted" data-i18n="translation.glossaryHelp">Example: keep “Cloud Run” untranslated.</small>
+            </label>
+            <label class="check wide">
+              <input type="checkbox" data-path="session.echoTargetLanguage" data-type="bool" />
+              <span data-i18n="translation.echo">Speak when the source is already the target language</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- AUDIO + SUBTITLES -->
+        <section id="sec-media" class="section">
+          <header class="section-head">
+            <h2 data-i18n="options.nav.media">Audio and subtitles</h2>
+          </header>
+          <div class="panel form-grid">
+            <label class="inline">
+              <span data-i18n="label.dubVolume">Dub volume</span>
+              <input type="range" min="0" max="100" data-path="audio.dubVolume" data-type="percent" />
+            </label>
+            <label class="inline">
+              <span data-i18n="label.originalVolume">Original volume</span>
+              <input type="range" min="0" max="100" data-path="audio.originalVolume" data-type="percent" />
+            </label>
+            <label class="inline">
+              <span data-i18n="audio.jitter">Smoothing buffer (ms)</span>
+              <input type="range" min="0" max="1200" step="20" data-path="audio.jitterBufferMs" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="audio.speed">Dub speed</span>
+              <input type="range" min="70" max="140" step="5" data-path="audio.playbackRate" data-type="rate" />
+            </label>
+            <div class="inline wide">
+              <span data-i18n="label.mode">Playback mode</span>
+              <div class="seg" id="audioModeSeg">
+                <button type="button" data-value="both" data-i18n="mode.both">Both</button>
+                <button type="button" data-value="dub" data-i18n="mode.dub">Dub</button>
+                <button type="button" data-value="original" data-i18n="mode.original">Original</button>
+              </div>
+            </div>
+            <label class="check">
+              <input type="checkbox" data-path="audio.keepBackground" data-type="bool" />
+              <span data-i18n="mode.keepBackground">Keep background audio</span>
+            </label>
+            <label class="inline">
+              <span data-i18n="audio.voice">Dub voice</span>
+              <select data-path="audio.voiceName" id="voiceSelect"></select>
+              <small class="muted" data-i18n="audio.voiceHelp">Automatic keeps each speaker's own voice.</small>
+            </label>
+            <label class="check">
+              <input type="checkbox" data-path="audio.skipSilence" data-type="bool" />
+              <span data-i18n="audio.skipSilence">Do not send silence</span>
+            </label>
+          </div>
+
+          <h3 class="sub-head" data-i18n="options.nav.subtitles">Subtitles</h3>
+          <div class="panel form-grid">
+            <label class="check">
+              <input type="checkbox" data-path="subtitles.enabled" data-type="bool" />
+              <span data-i18n="label.subtitles">Subtitles</span>
+            </label>
+            <div class="inline wide">
+              <span data-i18n="label.subtitleMode">Subtitle lines</span>
+              <div class="seg" id="subsModeSeg">
+                <button type="button" data-value="source" data-i18n="subs.source">Source</button>
+                <button type="button" data-value="target" data-i18n="subs.target">Translation</button>
+                <button type="button" data-value="both" data-i18n="subs.both">Both</button>
+              </div>
+            </div>
+            <label class="inline">
+              <span data-i18n="label.fontSize">Font size</span>
+              <input type="range" min="12" max="40" data-path="subtitles.fontSize" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="label.color">Source colour</span>
+              <input type="color" data-path="subtitles.color" />
+            </label>
+            <label class="inline">
+              <span data-i18n="label.targetColor">Translation colour</span>
+              <input type="color" data-path="subtitles.translatedColor" />
+            </label>
+            <label class="inline">
+              <span data-i18n="label.position">Position</span>
+              <select data-path="subtitles.position">
+                <option value="bottom" data-i18n="pos.bottom">Bottom</option>
+                <option value="top" data-i18n="pos.top">Top</option>
+              </select>
+            </label>
+            <label class="inline">
+              <span data-i18n="label.offset">Edge offset</span>
+              <input type="range" min="0" max="200" data-path="subtitles.offset" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="label.maxLines">Max lines</span>
+              <input type="range" min="1" max="4" data-path="subtitles.maxLines" data-type="number" />
+            </label>
+            <div class="wide">
+              <span class="muted" data-i18n="label.background">Background</span>
+              <div class="preview-box" id="subtitlePreview">
+                <div class="p-source" dir="auto">This is the original line.</div>
+                <div class="p-target" dir="auto">این خط ترجمه است.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ADVANCED -->
+        <section id="sec-advanced" class="section">
+          <header class="section-head">
+            <h2 data-i18n="options.nav.advanced">Advanced</h2>
+          </header>
+          <div class="panel form-grid">
+            <label class="inline">
+              <span data-i18n="advanced.vad">Pause before a new sentence (ms)</span>
+              <input type="range" min="150" max="900" step="10" data-path="advanced.vadSilenceMs" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.chunk">Audio chunk size (ms)</span>
+              <input type="range" min="50" max="400" step="10" data-path="advanced.chunkMs" data-type="number" />
+            </label>
+            <label class="check">
+              <input type="checkbox" data-path="advanced.contextCompression" data-type="bool" />
+              <span data-i18n="advanced.compression">Context window compression</span>
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.attempts">Max attempts per start</span>
+              <input type="number" min="1" max="4" data-path="keys.maxAttempts" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.cooldown">Cooldown after a failure (ms)</span>
+              <input type="number" min="5000" max="3600000" step="1000" data-path="keys.cooldownMs" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.rpm">Max requests per minute per key</span>
+              <input type="number" min="0" max="600" data-path="keys.rateLimitPerMinute" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.minInterval">Minimum interval between requests (ms)</span>
+              <input type="number" min="0" max="60000" step="100" data-path="keys.minIntervalMs" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.maxMinutes">Max session length (min)</span>
+              <input type="number" min="0" max="480" data-path="advanced.maxSessionMinutes" data-type="number" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.logLevel">Log level</span>
+              <select data-path="advanced.logLevel">
+                <option value="error">error</option>
+                <option value="info">info</option>
+                <option value="debug">debug</option>
+              </select>
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.ttsModel">TTS model (REST cascade)</span>
+              <input type="text" data-path="advanced.ttsModel" maxlength="120" />
+            </label>
+            <h4 class="wide sub" data-i18n="advanced.openai">OpenAI-compatible service</h4>
+            <label class="inline wide">
+              <span data-i18n="advanced.openaiBase">Base URL</span>
+              <input type="text" data-path="advanced.openaiBaseUrl" maxlength="200" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.openaiChat">Translation model</span>
+              <input type="text" data-path="advanced.openaiChatModel" maxlength="120" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.openaiStt">Speech-to-text model</span>
+              <input type="text" data-path="advanced.openaiSttModel" maxlength="120" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.openaiTts">Speech model</span>
+              <input type="text" data-path="advanced.openaiTtsModel" maxlength="120" />
+            </label>
+            <label class="inline">
+              <span data-i18n="advanced.openaiVoice">Speech voice</span>
+              <input type="text" data-path="advanced.openaiTtsVoice" maxlength="60" />
+            </label>
+          </div>
+        </section>
+
+        <!-- DIAGNOSTICS: test, history, error log -->
+        <section id="sec-diagnostics" class="section">
+          <header class="section-head">
+            <h2 data-i18n="options.nav.diagnostics">Diagnostics</h2>
+            <p class="muted" data-i18n="test.hint">A real test of the key, models and live socket.</p>
+          </header>
+          <div class="panel">
+            <button class="primary" id="runTest" data-i18n="btn.diagnose">Run full test</button>
+            <div id="testOutput" class="stack"></div>
+          </div>
+
+          <h3 class="sub-head" data-i18n="options.nav.history">History</h3>
+          <div class="panel">
+            <div class="head-actions">
+              <button class="ghost" id="refreshHistory" data-i18n="btn.refresh">Refresh</button>
+              <button class="ghost danger" id="clearHistory" data-i18n="btn.clear">Clear</button>
+            </div>
+            <div id="historyList" class="stack"></div>
+          </div>
+
+          <h3 class="sub-head" data-i18n="options.nav.logs">Error log</h3>
+          <div class="panel">
+            <div class="head-actions">
+              <button class="ghost" id="refreshLogs" data-i18n="btn.refresh">Refresh</button>
+              <button class="ghost danger" id="clearLogs" data-i18n="btn.clear">Clear</button>
+            </div>
+            <div id="logList" class="stack"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

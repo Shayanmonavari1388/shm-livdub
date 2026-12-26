@@ -1,0 +1,22 @@
+{
+  "name": "shm-livdub-local-runtime",
+  "version": "1.4.0",
+  "author": "Shayan Monavari (https://shayanmonavari.ir/)",
+  "homepage": "https://shayanmonavari.ir/",
+  "private": true,
+  "description": "Sh.M LiveDub Local Runtime - offline STT, translation and TTS for the Sh.M LiveDub AI extension",
+  "type": "module",
+  "bin": {
+    "livdub-runtime": "./bin/livdub-runtime.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node bin/livdub-runtime.js serve",
+    "gui": "node bin/livdub-runtime.js serve --open",
+    "detect": "node bin/livdub-runtime.js detect",
+    "test": "node --test ../tests/runtime-*.test.mjs"
+  },
+  "license": "MIT"
+}

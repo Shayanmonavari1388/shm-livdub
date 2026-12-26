@@ -1,0 +1,409 @@
+/**
+ * One-command setup for the local engine.
+ *
+ * `livdub-runtime setup` finds the real prebuilt programs for this operating
+ * system (whisper.cpp, llama.cpp, piper), puts them in <models>/bin, then
+ * downloads the models that fit this machine. Nothing is faked: a part that
+ * cannot be downloaded stays missing and is reported.
+ */
+import { promises as fs } from 'node:fs';
+import { join, extname } from 'node:path';
+import { execFile } from 'node:child_process';
+import { downloadFile } from './downloader.js';
+import { detectEngines } from './engines.js';
+import { detectHardware } from './hardware.js';
+import { recommend, installedModels, AUTO_PROFILE } from './recommend.js';
+import { getModel, commercialStatus } from './registry.js';
+import { probePipeline, readInstalled } from './pipeline.js';
+import { loadMeasured, measuredFromBench, runBenchmark } from './bench.js';
+
+/** GitHub releases that carry ready binaries. One pattern per platform. */
+export const ENGINE_SOURCES = {
+  stt: {
+    repo: 'ggerganov/whisper.cpp',
+    win32: /^whisper-bin-x64\.zip$/,
+    linux: /^whisper-bin-ubuntu-x64\.tar\.gz$/,
+    darwin: /^whisper-bin-macos-arm64\.zip$/,
+  },
+  translate: {
+    repo: 'ggml-org/llama.cpp',
+    win32: /^llama-b\d+-bin-win-cpu-x64\.zip$/,
+    linux: /^llama-b\d+-bin-ubuntu-x64\.tar\.gz$/,
+    darwin: /^llama-b\d+-bin-macos-arm64\.tar\.gz$/,
+  },
+};
+
+/** Piper publishes one archive per operating system, with a fixed tag. */
+export const PIPER_URLS = {
+  win32: 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip',
+  linux: 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz',
+  darwin: 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_macos_x64.tar.gz',
+};
+
+/** ffmpeg is needed to dub video files (sound out, dubbed sound in). */
+export const FFMPEG_URLS = {
+  win32: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip',
+  linux: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz',
+  darwin: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-macos64-gpl.zip',
+};
+
+export function platformKey(platform = process.platform) {
+  return platform === 'darwin' ? 'darwin' : platform === 'win32' ? 'win32' : 'linux';
+}
+
+/**
+ * Real size of a remote file in bytes. The catalogue size is rounded, so it
+ * must not be used as the expected byte count: a rounded size made every
+ * download look incomplete.
+ */
+export async function remoteSize(url, fetchImpl = globalThis.fetch) {
+  try {
+    const head = await fetchImpl(url, { method: 'HEAD', redirect: 'follow' });
+    if (head && head.ok) {
+      const length = Number(head.headers.get('content-length') || 0);
+      if (length) return length;
+    }
+  } catch {
+    // fall through to a range request
+  }
+  try {
+    const response = await fetchImpl(url, { headers: { Range: 'bytes=0-0' } });
+    const range = (response.headers.get('content-range') || '').trim();
+    const match = /bytes\s+\d+-\d+\/(\d+)/.exec(range);
+    if (match) return Number(match[1]);
+    const length = Number(response.headers.get('content-length') || 0);
+    return length || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Newest release that has an asset for this platform.
+ * @param {Array<{tag_name:string, assets:Array<{name:string, browser_download_url:string}>}>} releases
+ */
+export function pickReleaseAsset(releases, source, platform = process.platform) {
+  const pattern = source[platformKey(platform)];
+  if (!pattern) return null;
+  for (const release of Array.isArray(releases) ? releases : []) {
+    const asset = (release.assets || []).find((item) => pattern.test(item.name));
+    if (asset) {
+      return { tag: release.tag_name, name: asset.name, url: asset.browser_download_url };
+    }
+  }
+  return null;
+}
+
+/** Programs the pipeline needs in <models>/bin, by stage. */
+export const NEEDED_PROGRAMS = {
+  stt: ['whisper-cli', 'whisper-cli.exe', 'main', 'main.exe'],
+  translate: ['llama-cli', 'llama-cli.exe'],
+  tts: ['piper', 'piper.exe'],
+};
+
+function run(file, args) {
+  return new Promise((resolve, reject) => {
+    execFile(file, args, { timeout: 300000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+      if (error) reject(new Error(`${file} failed: ${error.message}${stderr ? `: ${String(stderr).slice(-300)}` : ''}`));
+      else resolve({ stdout: String(stdout || ''), stderr: String(stderr || '') });
+    });
+  });
+}
+
+async function fetchReleases(repo) {
+  const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
+    headers: { 'User-Agent': 'livdub-runtime', Accept: 'application/vnd.github+json' },
+  });
+  if (!response.ok) throw new Error(`github-${response.status} for ${repo}`);
+  return response.json();
+}
+
+async function extractArchive(archive, dir, platform = process.platform) {
+  await fs.mkdir(dir, { recursive: true });
+  if (platform === 'win32') {
+    await run('powershell', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `Expand-Archive -LiteralPath '${archive}' -DestinationPath '${dir}' -Force`,
+    ]);
+    return;
+  }
+  if (/\.tar\.gz$/.test(archive)) {
+    await run('tar', ['-xzf', archive, '-C', dir]);
+    return;
+  }
+  if (/\.tar\.xz$/.test(archive)) {
+    await run('tar', ['-xJf', archive, '-C', dir]);
+    return;
+  }
+  await run('unzip', ['-o', archive, '-d', dir]);
+}
+
+/** Move the single top folder of an archive up one level. */
+async function liftSingleFolder(dir) {
+  const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+  if (entries.length !== 1 || !entries[0].isDirectory()) return;
+  const inner = join(dir, entries[0].name);
+  const children = await fs.readdir(inner);
+  // Check every name first: piper has a file named `piper` inside its folder,
+  // and a half-finished move would separate the program from its libraries.
+  for (const child of children) {
+    const clash = await fs
+      .lstat(join(dir, child))
+      .then(() => true)
+      .catch(() => false);
+    if (clash) return;
+  }
+  for (const child of children) {
+    await fs.rename(join(inner, child), join(dir, child));
+  }
+  await fs.rm(inner, { recursive: true, force: true });
+}
+
+export async function ensureEngines({
+  dir,
+  platform = process.platform,
+  log = () => {},
+  download = downloadFile,
+} = {}) {
+  const binDir = join(dir, 'bin');
+  const before = await detectEngines({ binDirs: [binDir] });
+  const report = { downloaded: [], present: [], failed: [] };
+
+  const wants = [
+    ['stt', before.stt.available],
+    ['translate', before.translate.available],
+    ['tts', before.tts.available],
+    ['ffmpeg', before.ffmpeg.available],
+  ];
+
+  for (const [stage, available] of wants) {
+    if (available) {
+      report.present.push(stage);
+      continue;
+    }
+    try {
+      let url;
+      let name;
+      if (stage === 'tts') {
+        url = PIPER_URLS[platformKey(platform)];
+        if (!url) throw new Error('piper-has-no-build-for-this-os');
+        name = url.split('/').pop();
+      } else if (stage === 'ffmpeg') {
+        url = FFMPEG_URLS[platformKey(platform)];
+        if (!url) throw new Error('ffmpeg-has-no-build-for-this-os');
+        name = url.split('/').pop();
+      } else {
+        const source = ENGINE_SOURCES[stage];
+        const releases = await fetchReleases(source.repo);
+        const asset = pickReleaseAsset(releases, source, platform);
+        if (!asset) throw new Error(`no-${stage}-build-for-this-os`);
+        url = asset.url;
+        name = asset.name;
+      }
+      const archive = join(binDir, name);
+      log(`download ${stage}: ${name}`);
+      await download({ url, dest: archive, onProgress: (event) => log(`  ${stage} ${progressText(event)}`) });
+      // Each program keeps its own folder: the shared libraries and the
+      // espeak data must stay next to the executable.
+      const target = join(binDir, stage);
+      await fs.rm(target, { recursive: true, force: true });
+      await extractArchive(archive, target, platform);
+      await liftSingleFolder(target);
+      await fs.rm(archive, { force: true });
+      report.downloaded.push(stage);
+    } catch (error) {
+      report.failed.push({ stage, error: error.message });
+      log(`engine ${stage} failed: ${error.message}`);
+    }
+  }
+
+  // whisper.cpp ships `main` on some builds and `whisper-cli` on others.
+  if (platformKey(platform) === 'win32') {
+    const hasCli = await fs.stat(join(binDir, 'whisper-cli.exe')).then(() => true).catch(() => false);
+    const hasMain = await fs.stat(join(binDir, 'main.exe')).then(() => true).catch(() => false);
+    if (!hasCli && hasMain) {
+      await fs.copyFile(join(binDir, 'main.exe'), join(binDir, 'whisper-cli.exe')).catch(() => {});
+    }
+  }
+
+  const after = await detectEngines({ binDirs: [binDir] });
+  report.engines = after;
+  report.ready = after.stt.available && after.translate.available && after.tts.available;
+  return report;
+}
+
+function progressText(event) {
+  if (!event) return '';
+  const mb = (event.bytes || 0) / 1024 / 1024;
+  const total = event.total ? `/${(event.total / 1024 / 1024).toFixed(0)}` : '';
+  return `${mb.toFixed(0)}${total} MB`;
+}
+
+/**
+ * Piper 1.2 rejects a voice whose phoneme map has multi-codepoint keys
+ * (diphthongs such as "aɪ"). Such a voice fails at speak time, so it is
+ * refused at install time with a clear reason.
+ */
+export function voiceIsCompatible(config) {
+  const map = (config && config.phoneme_id_map) || null;
+  if (!map) return true;
+  return Object.keys(map).every((key) => [...key].length === 1);
+}
+
+/** Install the models of one plan into <models>, skipping what is there. */
+export async function installPlanModels({ dir, ids, log = () => {}, download = downloadFile }) {
+  const installed = await readInstalled(dir);
+  const results = { installed: [], skipped: [], failed: [] };
+
+  for (const id of ids) {
+    const model = getModel(id);
+    if (!model) {
+      results.failed.push({ id, error: 'unknown-model' });
+      continue;
+    }
+    if (installed[id]) {
+      results.skipped.push(id);
+      continue;
+    }
+    try {
+      log(`model ${id} (${model.downloadMb} MB)`);
+      const target = join(dir, id, model.file);
+      const expectedBytes = await remoteSize(model.url);
+      await download({
+        url: model.url,
+        dest: target,
+        sha256: model.sha256,
+        expectedBytes,
+        onProgress: (event) => log(`  ${id} ${progressText(event)}`),
+      });
+      if (model.configUrl) {
+        await download({ url: model.configUrl, dest: `${target}.json` });
+        if (model.stage === 'tts') {
+          const config = JSON.parse(await fs.readFile(`${target}.json`, 'utf8'));
+          if (!voiceIsCompatible(config)) {
+            await fs.rm(target, { force: true });
+            await fs.rm(`${target}.json`, { force: true });
+            throw new Error('voice-not-compatible-with-piper-1.2');
+          }
+        }
+      }
+      installed[id] = {
+        id,
+        stage: model.stage,
+        name: model.name,
+        version: model.version,
+        file: target,
+        installedAt: new Date().toISOString(),
+        commercial: commercialStatus(model),
+      };
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(join(dir, 'installed.json'), JSON.stringify(installed, null, 2), 'utf8');
+      results.installed.push(id);
+    } catch (error) {
+      results.failed.push({ id, error: error.message });
+      log(`model ${id} failed: ${error.message}`);
+    }
+  }
+  return { results, installed };
+}
+
+/**
+ * The plan setup will install. It is pure, so it can be tested without a
+ * download and the CLI can print it before any file moves.
+ */
+export function setupPlan(hardware, options = {}) {
+  return recommend(hardware, {
+    profile: options.profile || AUTO_PROFILE,
+    targetLang: options.targetLang || 'fa',
+    sourceLang: options.sourceLang || 'auto',
+  });
+}
+
+/**
+ * Run the whole setup: programs, then the models that fit this machine.
+ * The profile defaults to `auto`, so no choice is needed from the user.
+ */
+export async function runSetup({
+  dir,
+  profile = AUTO_PROFILE,
+  targetLang = 'fa',
+  sourceLang = 'auto',
+  withEngines = true,
+  withBench = true,
+  hardware = null,
+  log = () => {},
+  download = downloadFile,
+} = {}) {
+  const output = { ok: false, dir, requestedProfile: profile };
+  await fs.mkdir(dir, { recursive: true });
+
+  if (withEngines) {
+    output.engines = await ensureEngines({ dir, log, download });
+  }
+
+  const detected = hardware || (await detectHardware({ modelsDir: dir }));
+  // A benchmark from an earlier setup is real data about this machine.
+  detected.measured = await loadMeasured(dir);
+  const plan = setupPlan(detected, { profile, targetLang, sourceLang });
+  output.plan = {
+    profile: plan.profile,
+    requestedProfile: plan.requestedProfile || profile,
+    autoReason: plan.autoReason || null,
+    ready: plan.ready,
+    downloadMb: plan.downloadMb,
+    warnings: plan.warnings,
+    models: ['stt', 'translate', 'tts']
+      .map((stage) => plan[stage] && { stage, id: plan[stage].model.id, name: plan[stage].model.name })
+      .filter(Boolean),
+  };
+
+  const ids = output.plan.models.map((item) => item.id);
+  if (ids.length) {
+    const settled = await installPlanModels({ dir, ids, log, download });
+    output.models = settled.results;
+  } else {
+    output.models = { installed: [], skipped: [], failed: [] };
+  }
+
+  const engines = await detectEngines({ binDirs: [join(dir, 'bin')] });
+  const installed = await readInstalled(dir);
+  const models = installedModels(installed, detected, { targetLang, sourceLang });
+  const probe = await probePipeline({ engines, models, modelsDir: dir });
+  output.probe = probe;
+  output.ready = engines.stt.available && engines.translate.available && engines.tts.available && probe.ready;
+  output.ok = output.ready;
+
+  /* Measure the installed models, so the next automatic plan uses real speed. */
+  if (withBench && probe.ready) {
+    try {
+      log('benchmark: measuring the installed models');
+      output.benchmark = await runBenchmark({
+        dir,
+        engines,
+        models,
+        threads: Math.max(2, (detected.cpu && detected.cpu.cores) || 4),
+        log,
+      });
+      const measured = measuredFromBench(output.benchmark);
+      const afterPlan = setupPlan({ ...detected, measured }, { profile, targetLang, sourceLang });
+      output.plan.afterBenchmark = { profile: afterPlan.profile, autoReason: afterPlan.autoReason };
+      if (afterPlan.profile !== plan.profile) {
+        log(
+          `benchmark: ${plan.profile} is slower than real time here; ${afterPlan.profile} fits this machine`,
+        );
+      }
+    } catch (error) {
+      output.benchmark = { error: error.message };
+      log(`benchmark failed: ${error.message}`);
+    }
+  }
+  return output;
+}
+
+export function archiveName(url) {
+  return String(url).split('/').pop() || 'download';
+}
+
+export { extname };

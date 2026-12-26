@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.zip
+*.exe
+*.tar.gz
+*.sha256
+build/
+android/keystore/
+installer/windows/staging/
+.DS_Store

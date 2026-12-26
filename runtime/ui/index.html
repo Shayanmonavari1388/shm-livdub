@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sh.M LiveDub — موتور محلی</title>
+    <link rel="stylesheet" href="/ui/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="logo">▲</span>
+        <div>
+          <h1>Sh.M LiveDub</h1>
+          <p>موتور محلی روی این کامپیوتر — نسخه <span id="version">…</span></p>
+        </div>
+      </div>
+      <span class="pill" id="state-pill">در حال بررسی…</span>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="card-head">
+          <h2>نصب و راه‌اندازی</h2>
+          <span class="hint" id="setup-note">وضعیت را می‌خوانم…</span>
+        </div>
+        <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+        <div class="row">
+          <button id="btn-setup" class="primary">نصب و به‌روزرسانی خودکار</button>
+          <button id="btn-bench" class="ghost">اندازه‌گیری سرعت</button>
+          <button id="btn-folder" class="ghost">پوشه‌ی مدل‌ها</button>
+          <button id="btn-copy" class="ghost">کپی کد اتصال</button>
+          <button id="btn-stop" class="ghost danger">خاموش کردن موتور</button>
+        </div>
+        <div class="log" id="setup-log" aria-live="polite"></div>
+      </section>
+
+      <section class="card" id="video-card">
+        <div class="card-head">
+          <h2>دوبله‌ی ویدیو و ذخیره‌ی آن</h2>
+          <span class="hint" id="video-hint">ویدیو را انتخاب کنید؛ نسخه‌ی دوبله‌شده با زیرنویس ذخیره می‌شود.</span>
+        </div>
+        <div class="video-grid">
+          <label for="video-file">فایل ویدیو (mp4، mkv، webm، mov)</label>
+          <div class="file-field">
+            <input id="video-file" class="file-input" type="file" accept="video/*,audio/*,.mp4,.mkv,.webm,.mov,.m4v" />
+            <label for="video-file" class="file-button">انتخاب فایل</label>
+            <span id="video-file-name" class="file-name">فایلی انتخاب نشده است</span>
+          </div>
+          <label for="video-mode">روش دوبله</label>
+          <select id="video-mode">
+            <option value="offline">آفلاین — مدل‌های محلی روی این کامپیوتر</option>
+            <option value="online">آنلاین — سرویس سازگار OpenAI</option>
+          </select>
+        </div>
+
+        <form id="video-online-box" class="panel-inner hidden" autocomplete="off">
+          <p class="muted">
+            نشانی پایه مثل <code dir="ltr">https://api.openai.com/v1</code>، کلید، و نام مدل‌های گفتار، ترجمه و صدا.
+            کلید فقط در همین کامپیوتر ذخیره می‌شود.
+          </p>
+          <div class="video-grid">
+            <label for="online-base">نشانی پایه</label>
+            <input id="online-base" type="text" dir="ltr" placeholder="https://api.openai.com/v1" />
+            <label for="online-key">کلید API</label>
+            <input id="online-key" type="password" dir="ltr" placeholder="کلید API" autocomplete="off" />
+            <label for="online-stt">مدل تشخیص گفتار</label>
+            <input id="online-stt" type="text" dir="ltr" placeholder="whisper-1" />
+            <label for="online-chat">مدل ترجمه</label>
+            <input id="online-chat" type="text" dir="ltr" placeholder="gpt-4o-mini" />
+            <label for="online-tts">مدل صدا</label>
+            <input id="online-tts" type="text" dir="ltr" placeholder="tts-1" />
+            <label for="online-voice">صدای گفتار</label>
+            <input id="online-voice" type="text" dir="ltr" placeholder="alloy" />
+          </div>
+          <div class="row">
+            <button id="btn-online-save" type="button" class="ghost">ذخیره‌ی تنظیمات آنلاین</button>
+            <button id="btn-online-test" type="button" class="ghost">تست اتصال آنلاین</button>
+          </div>
+          <p class="hint online-state" id="online-state" aria-live="polite"></p>
+        </form>
+
+        <div class="row">
+          <button id="btn-video-dub" class="primary">دوبله و ذخیره‌ی ویدیو</button>
+          <button id="btn-video-cancel" class="ghost danger" disabled>لغو دوبله</button>
+          <button id="btn-video-folder" class="ghost">پوشه‌ی خروجی‌ها</button>
+        </div>
+        <div class="bar"><div class="bar-fill" id="video-bar"></div></div>
+        <div class="log" id="video-log" aria-live="polite"></div>
+
+        <div id="video-result" class="video-result hidden">
+          <video id="video-preview" controls preload="metadata"></video>
+          <div class="row">
+            <a id="video-download" class="dl" download>ذخیره‌ی ویدیوی دوبله‌شده</a>
+            <a id="srt-download" class="dl hidden" download>ذخیره‌ی زیرنویس SRT</a>
+          </div>
+          <p class="hint" id="video-result-note"></p>
+        </div>
+
+        <h3 class="sub-head">ویدیوهای ذخیره‌شده</h3>
+        <div id="video-outputs"><p class="muted">هنوز ویدیویی ذخیره نشده است.</p></div>
+      </section>
+
+      <div class="grid">
+        <section class="card">
+          <h2>این کامپیوتر</h2>
+          <dl class="facts" id="hardware">
+            <div><dt>پردازنده</dt><dd>…</dd></div>
+            <div><dt>حافظه</dt><dd>…</dd></div>
+            <div><dt>کارت گرافیک</dt><dd>…</dd></div>
+            <div><dt>موتورهای گرم</dt><dd>…</dd></div>
+          </dl>
+        </section>
+
+        <section class="card">
+          <h2>اندازه‌گیری واقعی</h2>
+          <div class="facts" id="measured"><p class="muted">هنوز اندازه‌گیری نشده است.</p></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>آزمون دوبله</h2>
+        <label for="src">متن برای ترجمه</label>
+        <textarea id="src" rows="3">Hello, this is a test of live dubbing.</textarea>
+        <div class="row">
+          <button id="btn-translate" class="primary">ترجمه</button>
+          <button id="btn-speak" class="ghost">پخش صدا</button>
+        </div>
+        <p class="out" id="out"></p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>مدل‌ها</h2>
+          <span class="hint">از کوچک به بزرگ. نصب و حذف با همان دکمه.</span>
+        </div>
+        <div id="models"><p class="muted">در حال خواندن…</p></div>
+      </section>
+    </main>
+
+    <footer>
+      <span>پورت <span id="port">…</span></span>
+      <span>کد اتصال <b id="code">…</b></span>
+      <span>پوشه‌ی مدل‌ها: <span id="models-dir">…</span></span>
+      <a class="creator" href="https://shayanmonavari.ir/" target="_blank" rel="noopener">
+        ساخته‌ی شایان منوری — shayanmonavari.ir
+      </a>
+    </footer>
+
+    <script src="/ui/app.js" type="module"></script>
+  </body>
+</html>

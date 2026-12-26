@@ -1,0 +1,12 @@
+#!/bin/sh
+# Sh.M LiveDub Local Runtime launcher (uses the bundled Node.js).
+HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ -x "$HERE/node/bin/node" ]; then
+  NODE="$HERE/node/bin/node"
+elif command -v node >/dev/null 2>&1; then
+  NODE="$(command -v node)"
+else
+  echo "Node.js was not found. Install Node.js 18 or newer." >&2
+  exit 1
+fi
+exec "$NODE" "$HERE/runtime/bin/livdub-runtime.js" "$@"
