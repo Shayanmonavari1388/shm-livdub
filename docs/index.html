@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sh.M LiveDub AI — دوبله‌ی زنده با هوش مصنوعی</title>
+<meta name="description" content="دوبله‌ی زنده‌ی تب‌های Chrome، فایل ویدیو و اندروید با زیرنویس دوزبانه؛ آنلاین با کلید خودتان یا آفلاین با موتور محلی. ساخته‌ی شایان منوری، Sh.M.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d14'/%3E%3Cpath d='M10 9v14M16 6v20M22 11v10' stroke='%23d9a441' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0d14;--surface:#131722;--surface2:#1a1f2e;--line:#272e42;--text:#eef0f7;--muted:#9aa3ba;--brand:#d9a441;--brand-ink:#171204}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;line-height:1.9;font-size:16px}
+a{color:var(--brand);text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px;color:var(--text)}
+.logo svg{flex:none}
+nav{display:flex;gap:20px;flex-wrap:wrap;font-size:15px}
+nav a{color:var(--muted)}
+nav a:hover{color:var(--text);text-decoration:none}
+.hero{padding:64px 0 48px;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.eyebrow{color:var(--brand);font-weight:700;font-size:14px;margin:0 0 10px}
+h1{font-size:44px;line-height:1.35;margin:0 0 16px;font-weight:800}
+.lead{color:var(--muted);font-size:18px;margin:0 0 28px}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:9px;min-height:48px;padding:10px 22px;border-radius:12px;font-weight:700;border:1px solid var(--line);color:var(--text);background:var(--surface)}
+.btn:hover{text-decoration:none;border-color:var(--brand)}
+.btn.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.btn svg{flex:none}
+.shot{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{padding:10px 16px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+section{padding:48px 0;border-top:1px solid var(--line)}
+h2{font-size:28px;margin:0 0 8px;font-weight:800}
+.sub{color:var(--muted);margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card .ic{width:44px;height:44px;border:1px solid var(--line);border-radius:11px;display:grid;place-items:center;background:var(--surface2);margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:18px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.dl{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.dl .card p{margin-bottom:16px}
+code,.mono{font-family:Consolas,"Courier New",monospace;direction:ltr;unicode-bidi:embed;font-size:.92em;background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+ol{margin:0;padding-inline-start:22px;color:var(--muted)}
+ol li{margin-bottom:6px}
+.steps{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.note{background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--brand);border-radius:12px;padding:20px 24px;color:var(--muted)}
+.note strong{color:var(--text)}
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+footer{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--muted);font-size:15px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+[lang="en"]{font-family:"Segoe UI",system-ui,sans-serif;line-height:1.7}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding:40px 0 32px}h1{font-size:32px}.grid,.gallery{grid-template-columns:1fr 1fr}.dl,.steps{grid-template-columns:1fr}}
+@media(max-width:560px){.grid,.gallery{grid-template-columns:1fr}h1{font-size:28px}.lead{font-size:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+a,button{transition:border-color .18s ease,color .18s ease}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="#top" aria-label="Sh.M LiveDub AI">
+      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#131722" stroke="#272e42"/><path d="M10 9v14M16 6v20M22 11v10" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/></svg>
+      <span dir="ltr">Sh.M LiveDub AI</span>
+    </a>
+    <nav aria-label="بخش‌های صفحه">
+      <a href="#features">ویژگی‌ها</a>
+      <a href="#download">دانلود</a>
+      <a href="#install">نصب</a>
+      <a href="#status">وضعیت</a>
+      <a href="#english" lang="en" dir="ltr">English</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div>
+      <p class="eyebrow">دوبله‌ی زنده، زیرنویس دوزبانه</p>
+      <h1>هر تب Chrome را زنده دوبله کنید</h1>
+      <p class="lead">Sh.M LiveDub AI صدای تب مرورگر، فایل ویدیو و اندروید را زنده دوبله می‌کند؛ آنلاین با کلید API خودتان، یا آفلاین با موتور محلی روی کامپیوتر خودتان. کلیدها محلی و رمزنگاری‌شده می‌مانند؛ بدون تلمتری و بدون سرور پروژه.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/v1.1.6">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 19h16"/></svg>
+          دانلود نسخه‌ی v1.1.6
+        </a>
+        <a class="btn" href="https://github.com/Shayanmonavari1388/shm-livdub">سورس در GitHub</a>
+      </div>
+    </div>
+    <figure class="shot" style="margin:0">
+      <img src="screenshots/subtitle-overlay.png" alt="زیرنویس دوزبانه‌ی زنده روی ویدیو در افزونه‌ی Sh.M LiveDub" loading="eager">
+      <figcaption>زیرنویس دوزبانه‌ی زنده روی ویدیو</figcaption>
+    </figure>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>ویژگی‌ها</h2>
+      <p class="sub">سه راه دوبله، یک مجموعه ابزار.</p>
+      <div class="grid">
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d9a441" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8.5 7v10M13 4v16M17.5 8v8M21 11v2"/></svg></div>
+          <h3>دوبله‌ی زنده‌ی تب</h3>
+          <p>دوبله‌ی زنده‌ی هر تب Chrome با زیرنویس دوزبانه و تنظیم صدا، حجم، بافر و سرعت.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d9a441" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.5 9.5 5 2.5-5 2.5z"/></svg></div>
+          <h3>دوبله‌ی فایل ویدیو</h3>
+          <p>فایل ویدیو می‌دهید و MP4 دوبله‌شده با صدای فارسی و زیرنویس SRT تحویل می‌گیرید؛ آفلاین یا آنلاین.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d9a441" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div>
+          <h3>نسخه‌ی اندروید</h3>
+          <p>دوبله‌ی زنده با کلید Gemini خودتان یا اتصال Wi-Fi به موتور محلی کامپیوتر.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d9a441" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2"/></svg></div>
+          <h3>موتور محلی آفلاین</h3>
+          <p>تشخیص گفتار، ترجمه و صدای فارسی روی کامپیوتر خودتان، با تشخیص سخت‌افزار، کاتالوگ مدل و دانلود ادامه‌دار با بررسی SHA256.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d9a441" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16 7l3 3M13.5 9.5l2.5 2.5"/></svg></div>
+          <h3>مدیریت چند کلید API</h3>
+          <p>کلید نام‌دار، بررسی سلامت، انتخاب دستی یا خودکار، failover و محدودیت نرخ. سرویس‌دهنده‌ها: Gemini Live Translate، گفت‌وگویی Gemini Live، زنجیره‌ی REST جمینی و سرویس‌های سازگار با OpenAI.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d9a441" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 5.8v5.4c0 4.4 2.9 7.6 7 9.3 4.1-1.7 7-4.9 7-9.3V5.8z"/><path d="m9 11.8 2.2 2.2L15.5 9.5"/></svg></div>
+          <h3>حریم خصوصی</h3>
+          <p>کلیدها محلی و رمزنگاری‌شده ذخیره می‌شوند؛ بدون تلمتری و بدون سرور پروژه.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="تصاویر برنامه">
+    <div class="wrap">
+      <h2>نمایی از برنامه</h2>
+      <p class="sub">پنجره‌ی افزونه و تنظیمات صدا و کلیدها.</p>
+      <div class="gallery">
+        <figure class="shot" style="margin:0"><img src="screenshots/popup.png" alt="پنجره‌ی اصلی افزونه‌ی Sh.M LiveDub" loading="lazy"><figcaption>پنجره‌ی افزونه</figcaption></figure>
+        <figure class="shot" style="margin:0"><img src="screenshots/options-audio.png" alt="تنظیمات صدا در Sh.M LiveDub" loading="lazy"><figcaption>تنظیمات صدا</figcaption></figure>
+        <figure class="shot" style="margin:0"><img src="screenshots/options-keys.png" alt="مدیریت کلیدهای API در Sh.M LiveDub" loading="lazy"><figcaption>مدیریت کلیدها</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <h2>دانلود</h2>
+      <p class="sub">همه‌ی بسته‌ها در نسخه‌ی v1.1.6 هستند.</p>
+      <div class="dl">
+        <div class="card"><h3>اندروید</h3><p><code>shm-livdub-android-1.0.0.zip</code> — APK امضاشده برای اندروید ۱۰ به بالا.</p><a class="btn" href="https://github.com/Shayanmonavari1388/shm-livdub/releases/download/v1.1.6/shm-livdub-android-1.0.0.zip">دانلود اندروید</a></div>
+        <div class="card"><h3>افزونه‌ی Chrome</h3><p><code>shm-livdub-ai-1.1.6.zip</code> — افزونه‌ی Manifest V3 برای دوبله‌ی زنده‌ی تب.</p><a class="btn" href="https://github.com/Shayanmonavari1388/shm-livdub/releases/download/v1.1.6/shm-livdub-ai-1.1.6.zip">دانلود افزونه</a></div>
+        <div class="card"><h3>لینوکس</h3><p><code>shm-livdub-local-runtime-1.4.0-linux-x64.zip</code> — موتور محلی با Node.js همراه.</p><a class="btn" href="https://github.com/Shayanmonavari1388/shm-livdub/releases/download/v1.1.6/shm-livdub-local-runtime-1.4.0-linux-x64.zip">دانلود لینوکس</a></div>
+        <div class="card"><h3>ویندوز</h3><p><code>shm-livdub-windows-installer.zip</code> — اسکریپت‌های Inno Setup که ستاپ را روی ویندوز می‌سازند.</p><a class="btn" href="https://github.com/Shayanmonavari1388/shm-livdub/releases/download/v1.1.6/shm-livdub-windows-installer.zip">دانلود ویندوز</a></div>
+        <div class="card"><h3>موتور محلی</h3><p><code>shm-livdub-local-runtime-1.4.0.zip</code> — نیاز به Node.js نسخه‌ی ۲۲ به بالا دارد.</p><a class="btn" href="https://github.com/Shayanmonavari1388/shm-livdub/releases/download/v1.1.6/shm-livdub-local-runtime-1.4.0.zip">دانلود موتور محلی</a></div>
+        <div class="card"><h3>راهنما و سورس</h3><p><code>shm-livdub-docs-1.1.6.zip</code> و <code>shm-livdub-source-1.1.6.zip</code></p><a class="btn" href="https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/v1.1.6">همه‌ی فایل‌های نسخه</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>نصب و اجرا</h2>
+      <p class="sub">هر پلتفرم در چند قدم.</p>
+      <div class="steps">
+        <div class="card"><h3>افزونه‌ی Chrome</h3><ol>
+          <li>فایل <code>shm-livdub-ai-1.1.6.zip</code> را دانلود و باز کنید.</li>
+          <li>در <code>chrome://extensions</code> حالت Developer mode را روشن کنید، Load unpacked را بزنید و پوشه‌ی بازشده را انتخاب کنید.</li>
+          <li>کلید API خودتان را در تنظیمات افزونه وارد کنید یا موتور محلی را نصب و گزینه‌ی Local engine را انتخاب کنید.</li>
+        </ol></div>
+        <div class="card"><h3>اندروید</h3><ol>
+          <li>فایل <code>shm-livdub-android-1.0.0.zip</code> را دانلود و باز کنید.</li>
+          <li>فایل <code>apk/shm-livdub-android-1.0.0.apk</code> را نصب کنید (اندروید ۱۰ به بالا).</li>
+          <li>کلید Gemini وارد کنید یا روی کامپیوتر <code>livdub-runtime serve --lan</code> را اجرا و نشانی Wi-Fi و کد جفت‌سازی را در برنامه وارد کنید.</li>
+        </ol></div>
+        <div class="card"><h3>لینوکس</h3><ol>
+          <li>بسته‌ی لینوکس را باز کنید و <code>./install.sh</code> را اجرا کنید.</li>
+          <li>از منوی برنامه‌ها Sh.M LiveDub - Local Engine را باز کنید.</li>
+          <li>دوبله‌ی زنده در مرورگر با افزونه‌ی Chrome انجام می‌شود.</li>
+        </ol></div>
+        <div class="card"><h3>ویندوز</h3><ol>
+          <li>با Inno Setup 6 و فایل <code>installer\windows\build-setup.bat</code> ستاپ را بسازید.</li>
+          <li>فایل Setup ساخته‌شده را اجرا کنید.</li>
+          <li>پنل موتور محلی در <code>http://127.0.0.1:8747/ui</code> است.</li>
+        </ol></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="status">
+    <div class="wrap">
+      <h2>وضعیت صادقانه</h2>
+      <div class="note">
+        <p style="margin:0"><strong>کد از نظر منطق و ساختار کامل و آزمایش‌شده است</strong> (۲۲۹ تست واحد و ساختاری). اتصال واقعی به مدل آنلاین نیاز به کلید شخصی شما دارد. موتور محلی ساخته و آزمون شده، اما استنتاج واقعی مدل روی ماشین ساخت اجرا نشده است. ستاپ ویندوز با اسکریپت Inno Setup روی ویندوز ساخته می‌شود. مجوز <strong>MIT</strong> است.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="english" lang="en" dir="ltr">
+    <div class="wrap">
+      <p class="eyebrow">English</p>
+      <h2>Sh.M LiveDub AI</h2>
+      <p class="sub">Live AI dubbing for Chrome tabs, video files, and Android — by Shayan Monavari, under Sh.M.</p>
+      <div class="grid">
+        <div class="card"><h3>Live tab dubbing</h3><p>Any Chrome tab, dubbed live with bilingual subtitles and adjustable voice, volume, buffer, and speed.</p></div>
+        <div class="card"><h3>Video dubbing</h3><p>Give it a video file, get a dubbed MP4 with Persian voice and an SRT subtitle file, offline or online.</p></div>
+        <div class="card"><h3>Android and local engine</h3><p>Live dubbing with your own Gemini API key, or over Wi-Fi to the offline local runtime on your computer. Keys stay local and encrypted; no telemetry, no project server.</p></div>
+      </div>
+      <h2 style="margin-top:40px">Download and install</h2>
+      <p class="sub">Every package is in the <a href="https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/v1.1.6">v1.1.6 release</a>: Android 1.0.0 (signed APK, Android 10+), Chrome extension 1.1.6, local runtime 1.4.0 (Node.js 22+), Linux x64 with bundled Node.js, Windows Inno Setup scripts, Persian guides, and full source.</p>
+      <div class="steps">
+        <div class="card"><h3>Chrome</h3><ol>
+          <li>Unzip <code>shm-livdub-ai-1.1.6.zip</code>.</li>
+          <li>Open <code>chrome://extensions</code>, enable Developer mode, choose Load unpacked, select the folder.</li>
+          <li>Add your own API key, or install the local runtime and choose Local engine.</li>
+        </ol></div>
+        <div class="card"><h3>Android, Linux, Windows</h3><ol>
+          <li>Android: install <code>apk/shm-livdub-android-1.0.0.apk</code>, then enter a Gemini key or pair with <code>livdub-runtime serve --lan</code>.</li>
+          <li>Linux: unzip the Linux package and run <code>./install.sh</code>.</li>
+          <li>Windows: build the setup with Inno Setup 6 via <code>installer\windows\build-setup.bat</code>, then run it. Local panel: <code>http://127.0.0.1:8747/ui</code>.</li>
+        </ol></div>
+      </div>
+      <div class="note" style="margin-top:24px">
+        <p style="margin:0"><strong>Honest status:</strong> complete and tested for logic and structure (229 unit and structural tests). A real online model connection needs your own API key. The local engine is built and tested, but real model inference was not run on the build machine. MIT License.</p>
+      </div>
+      <div class="cta" style="margin-top:28px">
+        <a class="btn primary" href="https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/v1.1.6">Download v1.1.6</a>
+        <a class="btn" href="https://github.com/Shayanmonavari1388/shm-livdub">Source on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>ساخته‌ی <a href="https://shayanmonavari.ir/">شایان منوری</a> — <span dir="ltr">Sh.M</span> · مجوز MIT</span>
+    <span>
+      <a href="https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/v1.1.6">دانلود</a> ·
+      <a href="https://github.com/Shayanmonavari1388/shm-livdub">GitHub</a> ·
+      <a href="https://shayanmonavari.ir/">shayanmonavari.ir</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 Live AI dubbing for Chrome tabs, video files, and Android — by **Shayan Monavari** ([shayanmonavari.ir](https://shayanmonavari.ir/)), under **Sh.M**.
 
+**Live site:** https://shayanmonavari1388.github.io/shm-livdub/
+
 ## Download
 
 Get every package from the [v1.1.6 release](https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/v1.1.6):
