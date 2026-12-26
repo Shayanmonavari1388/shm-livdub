@@ -8,15 +8,19 @@ Live AI dubbing for Chrome tabs, video files, and Android — by **Shayan Monava
 
 ## Download
 
-Get every package from the [v1.1.6 release](https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/v1.1.6):
+The current GitHub release is [V1](https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/V1) and contains one ready package:
 
-- **Android:** `shm-livdub-android-1.0.0.zip` — contains the signed APK for Android 10 or newer.
-- **Chrome extension:** `shm-livdub-ai-1.1.6.zip`
-- **Local runtime:** `shm-livdub-local-runtime-1.4.0.zip` — needs Node.js 22 or newer.
-- **Linux:** `shm-livdub-local-runtime-1.4.0-linux-x64.zip` — includes its own Node.js.
-- **Windows:** `shm-livdub-windows-installer.zip` — Inno Setup scripts that build the setup on Windows; the finished Setup.exe is built by the release workflow when available.
-- **Guides:** `shm-livdub-docs-1.1.6.zip`
-- **Source:** `shm-livdub-source-1.1.6.zip`
+- **Linux local runtime:** `shm-livdub-local-runtime-1.4.0-linux-x64.zip` — includes its own Node.js.
+
+The Chrome extension (`extension/`), Android app (`android/`), Windows installer scripts (`installer/windows/`) and guides (`docs/`) are in this repository; clone it or download the source ZIP from the green **Code** button to build or load them. They are not separate release assets yet.
+
+## Screenshots
+
+| Extension popup | Live subtitle overlay |
+| --- | --- |
+| ![Sh.M LiveDub extension popup](docs/screenshots/popup.png) | ![Sh.M LiveDub live subtitle overlay](docs/screenshots/subtitle-overlay.png) |
+| **Options — English** | **Options — API keys** |
+| ![Sh.M LiveDub options in English](docs/screenshots/options-english.png) | ![Sh.M LiveDub API key options](docs/screenshots/options-keys.png) |
 
 ## Features
 
@@ -32,14 +36,14 @@ Get every package from the [v1.1.6 release](https://github.com/Shayanmonavari138
 
 ### Chrome extension
 
-1. Download and unzip `shm-livdub-ai-1.1.6.zip`.
-2. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the unzipped folder.
+1. Clone this repository (or download and unzip the source ZIP from the **Code** button).
+2. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the `extension/` folder.
 3. Add your own API key in the extension options, or install the local runtime and choose **Local engine**.
 
 ### Android
 
-1. Download and unzip `shm-livdub-android-1.0.0.zip`.
-2. Install `apk/shm-livdub-android-1.0.0.apk` (Android 10 or newer).
+1. Build the APK from `android/` with `android/build-apk.sh` (Android 10 or newer).
+2. Install the built APK on your phone.
 3. Enter a Gemini API key, or run `livdub-runtime serve --lan` on your computer and enter the Wi-Fi address and pairing code shown there.
 
 ### Linux
@@ -54,7 +58,7 @@ Then open **Sh.M LiveDub - Local Engine** from the applications menu. Live dubbi
 
 ### Windows
 
-Build the setup with Inno Setup 6 using `installer\windows\build-setup.bat` from the windows installer package, then run the produced `ShM-LiveDub-Setup-<version>.exe`. The local engine control panel is at `http://127.0.0.1:8747/ui`.
+Build the setup with Inno Setup 6 using `installer\windows\build-setup.bat` from this repository, then run the produced `ShM-LiveDub-Setup-<version>.exe`. The local engine control panel is at `http://127.0.0.1:8747/ui`.
 
 ### From source
 
@@ -90,15 +94,19 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Shayan Monavari.
 
 ## دانلود
 
-همه‌ی بسته‌ها در [نسخه‌ی v1.1.6](https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/v1.1.6) هستند:
+نسخه‌ی فعلی گیت‌هاب [V1](https://github.com/Shayanmonavari1388/shm-livdub/releases/tag/V1) است و یک بسته‌ی آماده دارد:
 
-- **اندروید:** `shm-livdub-android-1.0.0.zip` — شامل APK امضاشده برای اندروید ۱۰ به بالا.
-- **افزونه‌ی Chrome:** `shm-livdub-ai-1.1.6.zip`
-- **موتور محلی:** `shm-livdub-local-runtime-1.4.0.zip` — نیاز به Node.js نسخه‌ی ۲۲ به بالا دارد.
-- **لینوکس:** `shm-livdub-local-runtime-1.4.0-linux-x64.zip` — Node.js همراهش است.
-- **ویندوز:** `shm-livdub-windows-installer.zip` — اسکریپت‌های Inno Setup که ستاپ را روی ویندوز می‌سازند.
-- **راهنماها:** `shm-livdub-docs-1.1.6.zip`
-- **سورس:** `shm-livdub-source-1.1.6.zip`
+- **موتور محلی لینوکس:** `shm-livdub-local-runtime-1.4.0-linux-x64.zip` — Node.js همراهش است.
+
+افزونه‌ی Chrome در پوشه‌ی `extension/`، برنامه‌ی اندروید در `android/`، اسکریپت‌های ستاپ ویندوز در `installer/windows/` و راهنماها در `docs/` همین مخزن هستند؛ مخزن را clone کنید یا ZIP سورس را از دکمه‌ی سبز **Code** بگیرید. این‌ها هنوز فایل جداگانه در Release نیستند.
+
+## اسکرین‌شات‌ها
+
+| پنجره‌ی افزونه | زیرنویس زنده روی ویدیو |
+| --- | --- |
+| ![پنجره‌ی افزونه‌ی Sh.M LiveDub](docs/screenshots/popup.png) | ![زیرنویس زنده‌ی Sh.M LiveDub](docs/screenshots/subtitle-overlay.png) |
+| **تنظیمات — انگلیسی** | **تنظیمات — کلیدهای API** |
+| ![تنظیمات Sh.M LiveDub به انگلیسی](docs/screenshots/options-english.png) | ![تنظیمات کلید API در Sh.M LiveDub](docs/screenshots/options-keys.png) |
 
 ## ویژگی‌ها
 
@@ -114,14 +122,14 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Shayan Monavari.
 
 ### افزونه‌ی Chrome
 
-۱. فایل `shm-livdub-ai-1.1.6.zip` را دانلود و باز کنید.
-۲. در `chrome://extensions` حالت Developer mode را روشن کنید، **Load unpacked** را بزنید و پوشه‌ی بازشده را انتخاب کنید.
+۱. این مخزن را clone کنید یا ZIP سورس را از دکمه‌ی **Code** دانلود و باز کنید.
+۲. در `chrome://extensions` حالت Developer mode را روشن کنید، **Load unpacked** را بزنید و پوشه‌ی `extension/` را انتخاب کنید.
 ۳. کلید API خودتان را در تنظیمات افزونه وارد کنید یا موتور محلی را نصب و گزینه‌ی **Local engine** را انتخاب کنید.
 
 ### اندروید
 
-۱. فایل `shm-livdub-android-1.0.0.zip` را دانلود و باز کنید.
-۲. فایل `apk/shm-livdub-android-1.0.0.apk` را نصب کنید (اندروید ۱۰ به بالا).
+۱. APK را از پوشه‌ی `android/` با `android/build-apk.sh` بسازید (اندروید ۱۰ به بالا).
+۲. APK ساخته‌شده را روی گوشی نصب کنید.
 ۳. کلید Gemini وارد کنید یا روی کامپیوتر `livdub-runtime serve --lan` را اجرا و نشانی Wi-Fi و کد جفت‌سازی را در برنامه وارد کنید.
 
 ### لینوکس
