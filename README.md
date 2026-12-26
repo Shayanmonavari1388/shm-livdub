@@ -1,5 +1,7 @@
 # Sh.M LiveDub AI
 
+<p align="center"><img src="docs/assets/icon.png" alt="Sh.M LiveDub AI icon" width="180"></p>
+
 Live AI dubbing for Chrome tabs, video files, and Android — by **Shayan Monavari** ([shayanmonavari.ir](https://shayanmonavari.ir/)), under **Sh.M**.
 
 **Live site:** https://shayanmonavari1388.github.io/shm-livdub/
