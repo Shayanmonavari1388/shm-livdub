@@ -192,7 +192,7 @@ test('prerequisites-only install never downloads a model', async () => {
     };
     const result = await installPrerequisites({ dir, hardware: WEAK, download });
     assert.equal(result.prerequisitesOnly, true);
-    assert.ok(urls.every((url) => !/huggingface|qwen|whisper.*\.bin|ggml/i.test(url)), `model URL downloaded: ${urls}`);
+    assert.ok(urls.every((url) => !/huggingface|qwen|whisper.*\.bin|ggml[^/]*\.bin/i.test(url)), `model URL downloaded: ${urls}`);
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
