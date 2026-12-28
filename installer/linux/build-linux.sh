@@ -39,8 +39,13 @@ mkdir -p "$DIR/node/bin" "$DIR/runtime" "$DIR/icons"
 tar -xzf "$NODE_TAR" -C "$DIR/node/bin" --strip-components=2 "node-$NODE_VERSION-linux-$ARCH/bin/node"
 chmod +x "$DIR/node/bin/node"
 
-cp -R "$ROOT/runtime/bin" "$ROOT/runtime/src" "$ROOT/runtime/ui" "$DIR/runtime/"
-cp "$ROOT/runtime/package.json" "$ROOT/runtime/start-linux.sh" "$DIR/runtime/"
+if [ ! -d "$ROOT/runtime/node_modules" ]; then
+  echo "Runtime dependencies are missing. Run: npm ci --prefix runtime" >&2
+  exit 1
+fi
+
+cp -R "$ROOT/runtime/bin" "$ROOT/runtime/src" "$ROOT/runtime/ui" "$ROOT/runtime/node_modules" "$DIR/runtime/"
+cp "$ROOT/runtime/package.json" "$ROOT/runtime/package-lock.json" "$ROOT/runtime/start-linux.sh" "$DIR/runtime/"
 chmod +x "$DIR/runtime/start-linux.sh"
 
 cp "$HERE/livdub-runtime" "$HERE/install.sh" "$HERE/uninstall.sh" "$DIR/"

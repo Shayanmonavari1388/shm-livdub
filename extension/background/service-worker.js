@@ -174,19 +174,6 @@ async function resolveActiveTab(tabId) {
   return tabs[0] || null;
 }
 
-function explainReason(reason) {
-  const map = {
-    'no-keys': 'no-keys',
-    'no-key-for-provider': 'no-key-for-provider',
-    'all-keys-invalid': 'all-keys-invalid',
-    'all-keys-cooling': 'all-keys-cooling',
-    'manual-key-invalid': 'manual-key-invalid',
-    'manual-key-cooling': 'manual-key-cooling',
-    'secret-missing': 'secret-missing',
-  };
-  return map[reason] || reason || 'unknown';
-}
-
 async function startSession({ tabId } = {}) {
   const settings = await loadSettings();
   const runtime = await getRuntime(true);
@@ -210,14 +197,15 @@ async function startSession({ tabId } = {}) {
       providerId: plan.keyProviderId,
       manualKeyId: settings.keys.activeKeyId,
     });
-    if (!resolved.ok) {
-      await patchRuntime({
-        state: SESSION_STATE.IDLE,
-        message: explainReason(resolved.reason),
-        error: explainReason(resolved.reason),
-      });
-      return { ok: false, error: explainReason(resolved.reason) };
-    }
+          if (!resolved.ok) {
+        const reason = resolved.reason || 'unknown';
+        await patchRuntime({
+          state: SESSION_STATE.IDLE,
+          message: reason,
+          error: reason,
+        });
+        return { ok: false, error: reason };
+      }
   }
 
   // The local runtime needs no API key. A local-only plan uses a stand-in

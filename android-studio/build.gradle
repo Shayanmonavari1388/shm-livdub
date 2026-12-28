@@ -1,0 +1,5 @@
+// Root build file for the Android Studio project of Sh.M LiveDub AI (Android).
+// The app uses only the Android framework; there are no third-party libraries.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}

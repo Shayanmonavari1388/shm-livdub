@@ -363,6 +363,35 @@ footer a.creator:hover {
   display: none !important;
 }
 
+.advanced {
+  padding: 0;
+}
+
+.advanced > summary {
+  cursor: pointer;
+  padding: 18px 20px;
+  list-style: none;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced > summary::before {
+  content: '▸ ';
+  color: var(--accent);
+}
+
+.advanced[open] > summary::before {
+  content: '▾ ';
+}
+
+.advanced > summary + * {
+  padding: 0 20px 18px;
+}
+
 .video-grid {
   display: grid;
   grid-template-columns: 190px 1fr;

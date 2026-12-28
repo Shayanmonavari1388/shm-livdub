@@ -44,6 +44,35 @@ ISCC.exe /DAppVersion=1.4.0 installer\windows\livdub-runtime.iss
 
 ## ۲. بسته‌ی لینوکس
 
+### فایل نصبی .deb (نصب بدون ترمینال)
+
+```bash
+npm run build:deb
+```
+
+خروجی‌ها:
+
+- `dist/shm-livdub-local-runtime_<version>_amd64.deb` (روی ARM64 نام `arm64` می‌شود)
+- `dist/shm-livdub-local-runtime_<version>_amd64.deb.sha256`
+
+این بسته Node.js و موتور و آیکون را دارد و این‌ها را نصب می‌کند:
+
+| مورد | مسیر |
+| --- | --- |
+| برنامه | `/opt/shm-livdub/` (شامل `runtime/`، `node/`، `icons/`، `livdub-runtime`) |
+| فرمان | `/usr/bin/livdub-runtime` (پیوند نمادین) |
+| میان‌بر منو | `/usr/share/applications/shm-livdub.desktop` |
+| آیکون | `/usr/share/icons/hicolor/128x128/apps/shm-livdub.png` |
+| مستندات | `/usr/share/doc/shm-livdub-local-runtime/` |
+
+**نصب:** روی اوبونتو، دبیان، مینت و دیگر توزیع‌های خانواده‌ی دبیان فایل `.deb` را دوبار کلیک کنید (یا در «Software» باز کنید) و «Install» را بزنید. مدیر بسته رمز کاربر را می‌پرسد. روی اوبونتو ۲۴.۰۴+ اگر دوبار کلیک باز نشد، فایل را با «App Center» باز کنید. بعد از نصب، «Sh.M LiveDub - Local Engine» در منوی برنامه‌ها ظاهر می‌شود و پنل را در پنجره‌ی مرورگر باز می‌کند.
+
+حذف: از مرکز نرم‌افزار یا `sudo dpkg -r shm-livdub-local-runtime`. مدل‌ها و تنظیمات در `~/.shm-livdub` می‌مانند.
+
+نیازها: کتابخانه‌های پایه‌ی سیستم (`libc6`، `libstdc++6`، `libatomic1`، `libgcc-s1`) و برای باز شدن پنل یک مرورگر (Chromium/Chrome برای پنجره‌ی برنامه‌مانند، وگرنه مرورگر پیش‌فرض).
+
+### بسته‌ی tar.gz
+
 ### ساختن
 
 ```bash
@@ -108,6 +137,7 @@ npm run zip
   - `extension/shm-livdub-ai-<version>.zip` — افزونه‌ی کروم
   - `runtime/shm-livdub-local-runtime-<version>.zip` — موتور محلی
   - `linux/shm-livdub-local-runtime-<version>-linux-x64.zip` — بسته‌ی لینوکس با Node (اگر `npm run build:linux` قبلاً اجرا شده باشد)
+  - `linux/shm-livdub-local-runtime_<version>_amd64.deb` (+ `.sha256`) — فایل نصبی لینوکس (اگر `npm run build:deb` قبلاً اجرا شده باشد)
   - `windows/shm-livdub-windows-installer.zip` — اسکریپت‌های ستاپ ویندوز
   - `docs/shm-livdub-docs-<version>.zip` — مستندات
   - `source/shm-livdub-source-<version>.zip` — کل کد منبع
@@ -127,7 +157,7 @@ git tag v1.4.0
 git push origin v1.4.0
 ```
 
-خروجی Release شامل این‌هاست: `shm-livdub-ai-*.zip`، `shm-livdub-local-runtime-*.zip`، `shm-livdub-source-*.zip`، `shm-livdub-local-runtime-*-linux-x64.tar.gz` (+ `.sha256`) و `ShM-LiveDub-Setup-*.exe`.
+خروجی Release شامل این‌هاست: `shm-livdub-ai-*.zip`، `shm-livdub-local-runtime-*.zip`، `shm-livdub-source-*.zip`، `shm-livdub-complete-*.zip`، `shm-livdub-local-runtime-*-linux-x64.tar.gz` (+ `.sha256`)، `shm-livdub-local-runtime_*_amd64.deb` (+ `.sha256`) و `ShM-LiveDub-Setup-*.exe`.
 
 در بیلد ویندوز، گیت‌هاب Inno Setup 6 را با `choco install innosetup` نصب می‌کند و سپس `installer\windows\build-setup.bat` را اجرا می‌کند.
 
@@ -156,6 +186,8 @@ git push origin v1.4.0
 آزمایش‌شده روی این ماشین (لینوکس):
 
 - ساخت واقعی بسته‌ی لینوکس با `npm run build:linux` و دانلود Node داخل آن.
+- ساخت واقعی فایل نصبی `.deb` با `npm run build:deb`؛ `dpkg-deb -I` مشخصات کنترلی و وابستگی‌ها را درست نشان داد و `dpkg-deb -c` مسیرها و مجوزها را تأیید کرد. بسته را در پوشه‌ی موقت باز کردم؛ فرمان نصب‌شده با Node همراه بالا آمد، `/v1/health` جواب داد و میان‌بر منو و آیکون سر جای خود بودند.
+- **نصب واقعی `.deb` با `dpkg -i` یا مرکز نرم‌افزار و باز کردن از منوی برنامه‌ها آزمایش نشد**؛ این ماشین نه root دارد و نه محیط گرافیکی. لطفاً بعد از نصب روی سیستم خودتان یک بار از منو باز کنید.
 - اجرای بسته‌ی خارج‌شده با Node همراه: `health` نسخه ۱.۳.۲ را داد، `/ui` دکمه‌های تازه را داشت، `POST /v1/shutdown` موتور را بست و پورت آزاد شد.
 - `install.sh --autostart` روی یک HOME موقت: پیوند `~/.local/bin/livdub-runtime`، میان‌بر منو و فایل شروع خودکار ساخته شدند؛ فرمان نصب‌شده موتور را بالا آورد.
 - `uninstall.sh`: پیوند، پوشه‌ی برنامه و میان‌بر منو پاک شدند.

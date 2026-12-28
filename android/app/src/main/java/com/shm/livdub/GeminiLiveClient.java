@@ -126,7 +126,19 @@ public final class GeminiLiveClient {
       callback.onStatus("live", modelId);
       flushPending();
     }
-    if (message.interrupted) callback.onInterrupted();
+    if (message.interrupted) {
+      callback.onInterrupted();
+      // The old turn is cut off; close its subtitle lines so the next words
+      // do not get appended to the interrupted sentence.
+      if (sourceText.length() > 0) {
+        callback.onSubtitle("source", sourceText.toString(), true);
+        sourceText.setLength(0);
+      }
+      if (targetText.length() > 0) {
+        callback.onSubtitle("target", targetText.toString(), true);
+        targetText.setLength(0);
+      }
+    }
     if (message.audioBase64 != null && !message.audioBase64.isEmpty()) {
       callback.onAudio(AudioCodec.base64ToPcm16(message.audioBase64), message.audioRate);
     }

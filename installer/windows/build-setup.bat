@@ -46,10 +46,16 @@ if errorlevel 1 goto :fail
 rmdir /s /q "%STAGE%\unpack"
 
 echo Copying the runtime...
+if not exist "%ROOT%\runtime\node_modules" (
+  echo Runtime dependencies are missing. Run: npm ci --prefix runtime
+  goto :fail
+)
 xcopy "%ROOT%\runtime\bin" "%STAGE%\runtime\bin" /E /I /Y /Q >nul
 xcopy "%ROOT%\runtime\src" "%STAGE%\runtime\src" /E /I /Y /Q >nul
 xcopy "%ROOT%\runtime\ui" "%STAGE%\runtime\ui" /E /I /Y /Q >nul
+xcopy "%ROOT%\runtime\node_modules" "%STAGE%\runtime\node_modules" /E /I /Y /Q >nul
 copy /y "%ROOT%\runtime\package.json" "%STAGE%\runtime\package.json" >nul
+copy /y "%ROOT%\runtime\package-lock.json" "%STAGE%\runtime\package-lock.json" >nul
 copy /y "%ROOT%\runtime\start-windows.cmd" "%STAGE%\runtime\start-windows.cmd" >nul
 if not exist "%STAGE%\node\node.exe" goto :fail
 if not exist "%STAGE%\runtime\bin\livdub-runtime.js" goto :fail

@@ -18,5 +18,8 @@
     "detect": "node bin/livdub-runtime.js detect",
     "test": "node --test ../tests/runtime-*.test.mjs"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "svix": "1.99.1"
+  }
 }

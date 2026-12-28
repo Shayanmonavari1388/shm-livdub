@@ -2,7 +2,7 @@
  * Static check: parse every JS file as an ES module with `node --check`,
  * validate JSON files, and confirm that relative imports resolve.
  */
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, lstatSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -15,10 +15,16 @@ function fail(message) {
   console.error(`✕ ${message}`);
 }
 
+// Generated folders are skipped: build output can hold temporary package
+// trees and symlinks that are not part of the source.
+const SKIP_WALK = new Set(['node_modules', 'dist', 'build', '.git']);
 function walk(dir, files = []) {
   for (const entry of readdirSync(dir)) {
+    if (SKIP_WALK.has(entry)) continue;
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, files);
+    const info = lstatSync(full);
+    if (info.isSymbolicLink()) continue;
+    if (info.isDirectory()) walk(full, files);
     else files.push(full);
   }
   return files;

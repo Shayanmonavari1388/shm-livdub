@@ -68,7 +68,7 @@ function setProgress(percent) {
 
 function setBusy(busy) {
   state.busy = busy;
-  for (const id of ['btn-setup', 'btn-bench', 'btn-translate', 'btn-speak', 'btn-folder', 'btn-copy', 'btn-stop']) {
+  for (const id of ['btn-setup', 'btn-bench', 'btn-translate', 'btn-speak', 'btn-folder', 'btn-copy', 'btn-report', 'btn-stop']) {
     $(id).disabled = busy;
   }
   document.querySelectorAll('#models button').forEach((button) => {
@@ -759,10 +759,42 @@ $('video-outputs').addEventListener('click', async (event) => {
   }
 });
 
+async function copyReport() {
+  const report = [
+    'Sh.M LiveDub Local Runtime',
+    `نسخه: ${$('version').textContent}`,
+    `پورت: ${$('port').textContent}`,
+    `کد اتصال: ${$('code').textContent}`,
+    '',
+    '--- گزارش نصب ---',
+    $('setup-log').innerText,
+    '',
+    '--- گزارش ویدیو ---',
+    $('video-log').innerText,
+    '',
+    '--- سخت‌افزار ---',
+    $('hardware').innerText,
+  ].join('\n');
+  try {
+    await navigator.clipboard.writeText(report);
+    log('گزارش کپی شد.', 'ok');
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = report;
+    document.body.appendChild(area);
+    area.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+    area.remove();
+    log(copied ? 'گزارش کپی شد.' : 'گزارش کپی نشد.', copied ? 'ok' : 'bad');
+  }
+}
+
 $('btn-setup').addEventListener('click', () => runSetup({}));
 $('btn-bench').addEventListener('click', runBench);
 $('btn-folder').addEventListener('click', openFolder);
 $('btn-copy').addEventListener('click', copyCode);
+$('btn-report').addEventListener('click', copyReport);
 $('btn-stop').addEventListener('click', stopEngine);
 $('btn-translate').addEventListener('click', translateNow);
 $('btn-speak').addEventListener('click', speakNow);

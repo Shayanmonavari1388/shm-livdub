@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.png" />
     <title>Sh.M LiveDub — موتور محلی</title>
     <link rel="stylesheet" href="/ui/style.css" />
   </head>
@@ -30,6 +31,7 @@
           <button id="btn-bench" class="ghost">اندازه‌گیری سرعت</button>
           <button id="btn-folder" class="ghost">پوشه‌ی مدل‌ها</button>
           <button id="btn-copy" class="ghost">کپی کد اتصال</button>
+          <button id="btn-report" class="ghost">کپی گزارش</button>
           <button id="btn-stop" class="ghost danger">خاموش کردن موتور</button>
         </div>
         <div class="log" id="setup-log" aria-live="polite"></div>
@@ -101,33 +103,36 @@
         <div id="video-outputs"><p class="muted">هنوز ویدیویی ذخیره نشده است.</p></div>
       </section>
 
-      <div class="grid">
-        <section class="card">
-          <h2>این کامپیوتر</h2>
-          <dl class="facts" id="hardware">
-            <div><dt>پردازنده</dt><dd>…</dd></div>
-            <div><dt>حافظه</dt><dd>…</dd></div>
-            <div><dt>کارت گرافیک</dt><dd>…</dd></div>
-            <div><dt>موتورهای گرم</dt><dd>…</dd></div>
-          </dl>
-        </section>
+      <details class="card advanced">
+        <summary><h2 style="display:inline;margin:0">ابزار پیشرفته</h2></summary>
+        <div class="grid">
+          <section class="card">
+            <h2>این کامپیوتر</h2>
+            <dl class="facts" id="hardware">
+              <div><dt>پردازنده</dt><dd>…</dd></div>
+              <div><dt>حافظه</dt><dd>…</dd></div>
+              <div><dt>کارت گرافیک</dt><dd>…</dd></div>
+              <div><dt>موتورهای گرم</dt><dd>…</dd></div>
+            </dl>
+          </section>
 
-        <section class="card">
-          <h2>اندازه‌گیری واقعی</h2>
-          <div class="facts" id="measured"><p class="muted">هنوز اندازه‌گیری نشده است.</p></div>
-        </section>
-      </div>
-
-      <section class="card">
-        <h2>آزمون دوبله</h2>
-        <label for="src">متن برای ترجمه</label>
-        <textarea id="src" rows="3">Hello, this is a test of live dubbing.</textarea>
-        <div class="row">
-          <button id="btn-translate" class="primary">ترجمه</button>
-          <button id="btn-speak" class="ghost">پخش صدا</button>
+          <section class="card">
+            <h2>اندازه‌گیری واقعی</h2>
+            <div class="facts" id="measured"><p class="muted">هنوز اندازه‌گیری نشده است.</p></div>
+          </section>
         </div>
-        <p class="out" id="out"></p>
-      </section>
+
+        <section class="card">
+          <h2>آزمون دوبله</h2>
+          <label for="src">متن برای ترجمه</label>
+          <textarea id="src" rows="3">Hello, this is a test of live dubbing.</textarea>
+          <div class="row">
+            <button id="btn-translate" class="primary">ترجمه</button>
+            <button id="btn-speak" class="ghost">پخش صدا</button>
+          </div>
+          <p class="out" id="out"></p>
+        </section>
+      </details>
 
       <section class="card">
         <div class="card-head">

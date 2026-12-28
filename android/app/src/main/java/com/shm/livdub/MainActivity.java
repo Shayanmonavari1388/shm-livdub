@@ -158,6 +158,24 @@ public class MainActivity extends Activity {
   }
 
   @Override
+  protected void onResume() {
+    super.onResume();
+    // The screen can be recreated while the live service keeps running.
+    boolean active = LiveDubService.isActive();
+    if (active && !liveRunning) {
+      liveRunning = true;
+      btnLive.setText("توقف دوبله");
+      tvLiveStatus.setTextColor(ACCENT);
+      tvLiveStatus.setText("وضعیت: دوبله‌ی زنده در حال اجراست");
+    } else if (!active && liveRunning) {
+      liveRunning = false;
+      btnLive.setText("شروع دوبله‌ی زنده");
+      tvLiveStatus.setTextColor(MUTED);
+      tvLiveStatus.setText("وضعیت: متوقف شد");
+    }
+  }
+
+  @Override
   protected void onDestroy() {
     if (receiverRegistered) {
       try {
@@ -212,6 +230,7 @@ public class MainActivity extends Activity {
   private Button button(String text, boolean primary, View.OnClickListener listener) {
     Button button = new Button(this);
     button.setText(text);
+    button.setContentDescription(text);
     button.setAllCaps(false);
     button.setTextColor(Color.WHITE);
     button.setTextSize(15);
@@ -326,7 +345,7 @@ public class MainActivity extends Activity {
 
     /* video */
     root.addView(heading("دوبله‌ی ویدیو با کامپیوتر"));
-    root.addView(note("ویدیو را به موتور روی کامپیوتر می‌فرستد و نسخه‌ی دوبله‌شده با مدل‌های نصب‌شده برمی‌گردد. خروجی در پوشه‌ی Downloads/ShMLiveDub ذخیره می‌شود.", MUTED));
+    root.addView(note("ویدیو را به موتور روی کامپیوتر می‌فرستد و نسخه‌ی دوبله‌شده با مدل‌های نصب‌شده برمی‌گردد. خروجی در پوشه‌ی Download/ShMLiveDub ذخیره می‌شود.", MUTED));
     btnPickVideo = button("انتخاب ویدیو", false, v -> pickVideo());
     root.addView(btnPickVideo);
     tvFile = note("فایلی انتخاب نشده است", MUTED);
@@ -397,7 +416,8 @@ public class MainActivity extends Activity {
     next.audioSource = rbMic.isChecked() ? Settings.AUDIO_MIC : Settings.AUDIO_DEVICE;
     next.geminiKey = etGeminiKey.getText().toString().trim();
     next.geminiModelType = spModelType.getSelectedItemPosition() == 1 ? Settings.MODEL_CONVERSATIONAL : Settings.MODEL_TRANSLATE;
-    next.geminiModel = settings.geminiModel;
+    // A model picked for one type must not be used for the other type.
+    next.geminiModel = next.geminiModelType.equals(settings.geminiModelType) ? settings.geminiModel : "";
     next.targetLang = Settings.LANGUAGES[Math.max(0, Math.min(spTarget.getSelectedItemPosition(), Settings.LANGUAGES.length - 1))];
     next.sourceLang = "auto";
     next.runtimeUrl = Settings.normalizeRuntimeUrl(etRuntimeUrl.getText().toString());
@@ -564,6 +584,9 @@ public class MainActivity extends Activity {
     if (message.contains("bad-pairing-code")) return "کد اتصال درست نیست یا منقضی شده است.";
     if (message.contains("unauthorised")) return "اتصال معتبر نیست؛ دوباره با کد اتصال وصل شوید.";
     if (message.contains("too-many-attempts")) return "تلاش زیاد با کد اشتباه؛ کمی بعد دوباره امتحان کنید.";
+    if (message.contains("not-ready")) return "مدل‌های کامپیوتر آماده نیستند. روی کامپیوتر setup را اجرا کنید.";
+    if (message.contains("ffmpeg-missing")) return "ffmpeg روی کامپیوتر پیدا نشد؛ روی کامپیوتر setup را اجرا کنید.";
+    if (message.contains("busy")) return "کامپیوتر مشغول است؛ کمی بعد دوباره امتحان کنید.";
     return message;
   }
 
@@ -712,7 +735,7 @@ public class MainActivity extends Activity {
         if (outputName.isEmpty()) throw new IOException("output-name-missing");
         Uri savedVideo = saveToDownloads(client, outputName, "video/mp4");
         if (!srtName.isEmpty()) saveToDownloads(client, srtName, "text/plain");
-        final String savedText = "ذخیره شد در Downloads/ShMLiveDub: " + outputName + (srtName.isEmpty() ? "" : " و " + srtName);
+        final String savedText = "ذخیره شد در Download/ShMLiveDub: " + outputName + (srtName.isEmpty() ? "" : " و " + srtName);
         runOnUiThread(() -> {
           lastVideoUri = savedVideo;
           btnDubVideo.setEnabled(true);
@@ -778,7 +801,7 @@ public class MainActivity extends Activity {
       intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
       startActivity(intent);
     } catch (Exception error) {
-      toast("پخش‌کننده‌ای پیدا نشد. فایل در Downloads/ShMLiveDub است.");
+      toast("پخش‌کننده‌ای پیدا نشد. فایل در Download/ShMLiveDub است.");
     }
   }
 

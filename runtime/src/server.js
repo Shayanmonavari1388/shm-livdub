@@ -13,6 +13,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { homedir, networkInterfaces } from 'node:os';
 import { openFolder } from './window.js';
 import { detectHardware } from './hardware.js';
+import { sendWebhook } from './webhooks.js';
 import { detectEngines } from './engines.js';
 import {
   getModel,
@@ -370,9 +371,15 @@ export async function createRuntimeServer({
         return;
       }
 
-      if (path === '/favicon.ico') {
-        res.writeHead(204);
-        res.end();
+      if (path === '/favicon.ico' || path === '/favicon.png') {
+        try {
+          const body = await fs.readFile(join(UI_DIR, 'favicon.png'));
+          res.writeHead(200, { 'content-type': 'image/png', 'content-length': body.length, 'cache-control': 'no-store' });
+          res.end(body);
+        } catch (e) {
+          res.writeHead(204);
+          res.end();
+        }
         return;
       }
 
@@ -435,10 +442,7 @@ export async function createRuntimeServer({
 
       /* The panel button that closes the engine. Token is required. */
       if (path === '/v1/shutdown' && req.method === 'POST') {
-        if (busy) {
-          json(res, 429, { ok: false, error: 'busy' });
-          return;
-        }
+        if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
         json(res, 200, { ok: true, stopping: true });
         if (typeof onShutdown === 'function') {
           // Let the reply leave first, then stop.
@@ -530,10 +534,7 @@ export async function createRuntimeServer({
        * Body: the video bytes. Query: name, mode=offline|online, target, source.
        */
       if (path === '/v1/video/dub' && req.method === 'POST') {
-        if (busy) {
-          json(res, 429, { ok: false, error: 'busy' });
-          return;
-        }
+        if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
         const mode = url.searchParams.get('mode') === 'online' ? 'online' : 'offline';
         const target = url.searchParams.get('target') || 'fa';
         const source = url.searchParams.get('source') || 'auto';
@@ -625,10 +626,14 @@ export async function createRuntimeServer({
             };
             job.state = 'done';
             job.finishedAt = Date.now();
+            void sendWebhook('video.dubbed', job.result);
           } catch (error) {
             job.state = controller.signal.aborted || error.code === 'cancelled' ? 'cancelled' : 'failed';
             job.error = error.message;
             job.finishedAt = Date.now();
+            if (job.state === 'failed') {
+              void sendWebhook('video.failed', { sourceName: name, mode, error: job.error });
+            }
           } finally {
             busy = false;
             await fs.rm(inputPath, { force: true }).catch(() => {});
@@ -731,10 +736,7 @@ export async function createRuntimeServer({
         const profile = ['auto', 'quality', 'balanced', 'performance'].includes(body.profile)
           ? body.profile
           : AUTO_PROFILE;
-        if (busy) {
-          json(res, 429, { ok: false, error: 'busy' });
-          return;
-        }
+        if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
         const job = createJob(`setup-${Date.now()}`, 0);
         const controller = new AbortController();
         job.cancel = () => controller.abort();
@@ -765,11 +767,13 @@ export async function createRuntimeServer({
               models: result.plan.models,
               failed: result.models ? result.models.failed : [],
             };
+            void sendWebhook('setup.completed', job.result);
           })
           .catch((error) => {
             job.state = 'failed';
             job.error = error.message;
             job.finishedAt = Date.now();
+            void sendWebhook('setup.failed', { profile, error: job.error });
           });
         json(res, 202, { ok: true, job: { id: job.id, total: job.total, profile } });
         return;
@@ -893,10 +897,7 @@ export async function createRuntimeServer({
        */
       if (path === '/v1/bench' && req.method === 'POST') {
         readinessCache = { value: null, at: 0 };
-        if (busy) {
-          json(res, 429, { ok: false, error: 'busy' });
-          return;
-        }
+        if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
         const state = await readiness();
         if (!state.probe.ready) {
           json(res, 503, { ok: false, error: 'not-ready', missing: state.probe.missing });
@@ -925,10 +926,7 @@ export async function createRuntimeServer({
       /* -------- single stage endpoints, used by the hybrid mode -------- */
 
       if (path === '/v1/stt' && req.method === 'POST') {
-        if (busy) {
-          json(res, 429, { ok: false, error: 'busy' });
-          return;
-        }
+        if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
         const state = await readiness();
         if (!state.models.stt) {
           json(res, 503, { ok: false, error: 'not-ready', missing: ['stt-model'] });
@@ -1035,10 +1033,7 @@ export async function createRuntimeServer({
       }
 
       if (path === '/v1/pipeline/audio' && req.method === 'POST') {
-        if (busy) {
-          json(res, 429, { ok: false, error: 'busy' });
-          return;
-        }
+        if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
         const state = await readiness();
         if (!state.probe.ready) {
           json(res, 503, { ok: false, error: 'not-ready', missing: state.probe.missing });

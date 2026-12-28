@@ -90,6 +90,7 @@ test('the installer icon is a valid multi-size ICO built from the extension icon
 test('the Linux package scripts are executable, LF-only and complete', () => {
   const scripts = [
     'installer/linux/build-linux.sh',
+    'installer/linux/build-deb.sh',
     'installer/linux/install.sh',
     'installer/linux/uninstall.sh',
     'installer/linux/livdub-runtime',
@@ -109,6 +110,15 @@ test('the Linux package scripts are executable, LF-only and complete', () => {
   assert.match(build, /install\.sh/);
   assert.match(build, /uninstall\.sh/);
   assert.match(build, /sha256sum|shasum -a 256/);
+
+  const deb = readFileSync(join(root, 'installer', 'linux', 'build-deb.sh'), 'utf8');
+  assert.match(deb, /dpkg-deb --root-owner-group -Zxz --build/);
+  assert.match(deb, /Exec=\/opt\/shm-livdub\/livdub-runtime serve --open/);
+  assert.match(deb, /\[Desktop Entry\]/);
+  assert.match(deb, /DEBIAN\/control/);
+  assert.match(deb, /Depends: libc6/);
+  assert.match(deb, /postinst/);
+  assert.match(deb, /usr\/bin\/livdub-runtime/);
 
   const install = readFileSync(join(root, 'installer', 'linux', 'install.sh'), 'utf8');
   assert.match(install, /\[Desktop Entry\]/);

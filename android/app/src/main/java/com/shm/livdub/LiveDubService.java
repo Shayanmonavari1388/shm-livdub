@@ -42,12 +42,21 @@ public class LiveDubService extends Service {
   /** 3.5 seconds of speech at 16 kHz per local runtime request. */
   private static final int LOCAL_SEGMENT_SAMPLES = 56000;
   private static final double LOCAL_SILENCE_RMS = 0.006;
+  /** Newest segments waiting for the computer; old ones are dropped, not all speech. */
+  private static final int LOCAL_QUEUE_MAX = 2;
 
   private final ExecutorService localWorker = Executors.newSingleThreadExecutor();
   private final AtomicBoolean localBusy = new AtomicBoolean(false);
   private final Object localBufferLock = new Object();
+  private final java.util.ArrayDeque<short[]> localQueue = new java.util.ArrayDeque<>();
   private short[] localBuffer = new short[0];
   private volatile boolean running = false;
+  /** True while the live service runs; the screen reads it after it is recreated. */
+  private static volatile boolean active = false;
+
+  public static boolean isActive() {
+    return active;
+  }
   private Settings settings;
   private volatile CaptureSource capture;
   private volatile AudioPlayer player;
@@ -88,6 +97,7 @@ public class LiveDubService extends Service {
     if (running) return START_NOT_STICKY;
     player = new AudioPlayer();
     running = true;
+    active = true;
     emit(EVENT_STATUS, "", "در حال اتصال…", false);
 
     final int projectionCode = intent.getIntExtra(EXTRA_PROJECTION_CODE, 0);
@@ -204,24 +214,53 @@ public class LiveDubService extends Service {
     }
     if (segment == null) return;
     if (AudioCodec.rms(segment, segment.length) < LOCAL_SILENCE_RMS) return;
-    if (!localBusy.compareAndSet(false, true)) return;
-    final short[] chunk = segment;
-    localWorker.execute(() -> {
-      try {
-        JSONObject answer = runtime.processAudio(AudioCodec.pcm16ToBytes(chunk), settings.sourceLang, settings.targetLang, 180000);
-        String sourceText = answer.optString("sourceText", "");
-        String targetText = answer.optString("targetText", "");
-        if (!sourceText.isEmpty()) emit(EVENT_SUBTITLE, "source", sourceText, true);
-        if (!targetText.isEmpty()) emit(EVENT_SUBTITLE, "target", targetText, true);
-        short[] translated = AudioCodec.base64ToPcm16(answer.optString("pcmBase64", ""));
-        int sampleRate = answer.optInt("sampleRate", 22050);
-        if (translated.length > 0 && player != null) player.write(translated, sampleRate);
-      } catch (IOException error) {
-        emit(EVENT_ERROR, "", "خطای کامپیوتر: " + humanMessage(error), false);
-      } finally {
-        localBusy.set(false);
-      }
-    });
+    synchronized (localQueue) {
+      // A slow computer must not swallow all speech. Keep the newest segments
+      // and drop the oldest ones, so the dubbing stays close to the video.
+      if (localQueue.size() >= LOCAL_QUEUE_MAX) localQueue.removeFirst();
+      localQueue.addLast(segment);
+    }
+    scheduleLocal();
+  }
+
+  /** Take the oldest waiting segment when the computer is free. */
+  private void scheduleLocal() {
+    if (!running || !localBusy.compareAndSet(false, true)) return;
+    final short[] chunk;
+    synchronized (localQueue) {
+      chunk = localQueue.pollFirst();
+    }
+    if (chunk == null) {
+      localBusy.set(false);
+      return;
+    }
+    try {
+      localWorker.execute(() -> {
+        try {
+          long started = System.currentTimeMillis();
+          JSONObject answer = runtime.processAudio(AudioCodec.pcm16ToBytes(chunk), settings.sourceLang, settings.targetLang, 180000);
+          long elapsed = System.currentTimeMillis() - started;
+          String sourceText = answer.optString("sourceText", "");
+          String targetText = answer.optString("targetText", "");
+          if (!sourceText.isEmpty()) emit(EVENT_SUBTITLE, "source", sourceText, true);
+          if (!targetText.isEmpty()) emit(EVENT_SUBTITLE, "target", targetText, true);
+          short[] translated = AudioCodec.base64ToPcm16(answer.optString("pcmBase64", ""));
+          int sampleRate = answer.optInt("sampleRate", 22050);
+          if (translated.length > 0 && running && player != null) player.write(translated, sampleRate);
+          if (elapsed > 8000 && running && active) {
+            emit(EVENT_STATUS, "", "در حال دوبله با کامپیوتر… کامپیوتر کند است (هر قطعه " + (elapsed / 1000) + " ثانیه)", false);
+          }
+        } catch (IOException error) {
+          if (running) emit(EVENT_ERROR, "", "خطای کامپیوتر: " + humanMessage(error), false);
+        } finally {
+          localBusy.set(false);
+          scheduleLocal();
+        }
+      });
+    } catch (RuntimeException rejected) {
+      // The service stopped between the check and the submit.
+      localBusy.set(false);
+    }
   }
 
   private String humanMessage(Exception error) {
@@ -233,6 +272,7 @@ public class LiveDubService extends Service {
     if (message.contains("audio-record-not-initialized")) return "ضبط صدا روی این دستگاه شروع نشد.";
     if (message.contains("projection")) return "اجازه‌ی ضبط صدای دستگاه داده نشد.";
     if (message.contains("runtime-offline")) return "کامپیوتر در دسترس نیست. Wi-Fi و اجرای موتور را بررسی کنید.";
+    if (message.contains("busy")) return "کامپیوتر مشغول است (شاید دوبله‌ی ویدیو در حال اجراست). کمی بعد دوباره امتحان کنید.";
     if (message.contains("unauthorised") || message.contains("runtime-not-paired")) return "اتصال به کامپیوتر معتبر نیست؛ دوباره با کد اتصال وصل شوید.";
     return message;
   }
@@ -240,6 +280,10 @@ public class LiveDubService extends Service {
   private void stopLive(String state) {
     if (!running && state == null) return;
     running = false;
+    active = false;
+    synchronized (localQueue) {
+      localQueue.clear();
+    }
     if (capture != null) capture.stop();
     if (gemini != null) gemini.stop();
     if (player != null) player.release();
@@ -256,6 +300,10 @@ public class LiveDubService extends Service {
   @Override
   public void onDestroy() {
     running = false;
+    active = false;
+    synchronized (localQueue) {
+      localQueue.clear();
+    }
     if (capture != null) capture.stop();
     if (gemini != null) gemini.stop();
     if (player != null) player.release();

@@ -5,11 +5,23 @@ import com.shm.livdub.GeminiRest;
 import com.shm.livdub.RuntimeClient;
 import com.shm.livdub.Settings;
 import com.shm.livdub.WebSocketClient;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -29,6 +41,9 @@ public final class HostChecks {
     else if ("localdub".equals(mode)) localdub(args[1], args[2]);
     else if ("runtime".equals(mode)) runtime(args[1], args[2]);
     else if ("geminitest".equals(mode)) geminiTest(args[1]);
+    else if ("locallive".equals(mode)) localLive(args);
+    else if ("videodub".equals(mode)) videoDub(args);
+    else if ("geminifile".equals(mode)) geminiFile(args);
     else throw new IllegalArgumentException("unknown-mode:" + mode);
     System.out.println("OK " + mode);
   }
@@ -260,6 +275,210 @@ public final class HostChecks {
     check(audio.length == 100, "audio samples " + audio.length);
     check(answer.optInt("sampleRate") == 22050, "sample rate");
     System.out.println("LOCAL source=" + answer.optString("sourceText") + " target=" + answer.optString("targetText") + " samples=" + audio.length + " rate=" + answer.optInt("sampleRate"));
+  }
+
+  /* ---------------------- real end-to-end flows -------------------- */
+
+  /**
+   * Real local engine, same call as LiveDubService: a 16 kHz PCM file is cut
+   * into 3.5 s segments and each segment goes through RuntimeClient.processAudio.
+   *   locallive <url> <token> <pcm16k.raw> <target> <outRawPcm> [chunkSamples]
+   */
+  private static void localLive(String[] args) throws Exception {
+    String url = args[1];
+    String token = args[2];
+    String pcmPath = args[3];
+    String target = args[4];
+    String outPath = args[5];
+    int chunkSamples = args.length > 6 ? Integer.parseInt(args[6]) : 56000;
+    short[] pcm = AudioCodec.bytesToPcm16(Files.readAllBytes(Paths.get(pcmPath)));
+    RuntimeClient client = new RuntimeClient(url, token);
+    JSONObject status = client.status();
+    System.out.println("LOCAL status ready=" + status.optBoolean("ready", false) + " missing=" + status.opt("missing"));
+    check(status.optBoolean("ready", false), "local engine is not ready: " + status.opt("missing"));
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    int index = 0;
+    for (int start = 0; start < pcm.length; start += chunkSamples) {
+      int len = Math.min(chunkSamples, pcm.length - start);
+      short[] segment = new short[len];
+      System.arraycopy(pcm, start, segment, 0, len);
+      double rms = AudioCodec.rms(segment, len);
+      long t0 = System.currentTimeMillis();
+      JSONObject answer = client.processAudio(AudioCodec.pcm16ToBytes(segment), "auto", target, 180000);
+      long ms = System.currentTimeMillis() - t0;
+      short[] audio = AudioCodec.base64ToPcm16(answer.optString("pcmBase64", ""));
+      int rate = answer.optInt("sampleRate", 22050);
+      double audioRms = AudioCodec.rms(audio, audio.length);
+      if (audio.length > 0) out.write(AudioCodec.pcm16ToBytes(audio));
+      index += 1;
+      System.out.println("LOCAL segment=" + index + " samples=" + len + " rms=" + String.format("%.4f", rms)
+          + " ms=" + ms + " serverMs=" + answer.optLong("ms", -1)
+          + " sourceText=[" + answer.optString("sourceText", "") + "]"
+          + " targetText=[" + answer.optString("targetText", "") + "]"
+          + " audioSamples=" + audio.length + " rate=" + rate
+          + " audioRms=" + String.format("%.4f", audioRms));
+    }
+    Files.write(Paths.get(outPath), out.toByteArray());
+    System.out.println("LOCAL done segments=" + index + " outBytes=" + out.size());
+  }
+
+  /**
+   * Real video dubbing from the app's RuntimeClient: upload, poll job, download MP4 and SRT.
+   *   videodub <url> <token> <videoPath> <name> <mode> <source> <target> <outDir>
+   */
+  private static void videoDub(String[] args) throws Exception {
+    String url = args[1];
+    String token = args[2];
+    String videoPath = args[3];
+    String name = args[4];
+    String mode = args[5];
+    String source = args[6];
+    String target = args[7];
+    Path outDir = Paths.get(args[8]);
+    Files.createDirectories(outDir);
+    byte[] video = Files.readAllBytes(Paths.get(videoPath));
+    RuntimeClient client = new RuntimeClient(url, token);
+    long t0 = System.currentTimeMillis();
+    JSONObject started;
+    try (InputStream in = new ByteArrayInputStream(video)) {
+      started = client.uploadVideo(in, video.length, name, mode, source, target);
+    }
+    System.out.println("VIDEO uploadMs=" + (System.currentTimeMillis() - t0) + " answer=" + started);
+    JSONObject jobInfo = started.optJSONObject("job");
+    String jobId = jobInfo == null ? "" : jobInfo.optString("id", "");
+    check(!jobId.isEmpty(), "job id missing: " + started);
+    JSONObject job = null;
+    String state = "running";
+    long lastPrint = 0;
+    while (true) {
+      Thread.sleep(1500);
+      JSONObject answer = client.job(jobId);
+      job = answer.optJSONObject("job");
+      if (job == null) throw new IOException("job-not-found");
+      state = job.optString("state", "running");
+      long now = System.currentTimeMillis();
+      if (now - lastPrint > 10000 || !"running".equals(state)) {
+        lastPrint = now;
+        System.out.println("VIDEO job state=" + state + " done=" + job.optInt("done", 0)
+            + "/" + job.optInt("total", 0) + " current=[" + job.optString("current", "") + "]");
+      }
+      if (!"running".equals(state)) break;
+    }
+    check("done".equals(state), "job failed: state=" + state + " error=" + (job == null ? "" : job.optString("error", "")));
+    JSONObject result = job.optJSONObject("result");
+    check(result != null, "result missing");
+    String outputName = result.optString("outputName", "");
+    String srtName = result.optString("srtName", "");
+    check(!outputName.isEmpty(), "outputName missing: " + result);
+    Path videoOut = outDir.resolve(outputName);
+    try (OutputStream out = Files.newOutputStream(videoOut)) {
+      client.downloadOutput(outputName, out);
+    }
+    long srtBytes = 0;
+    if (!srtName.isEmpty()) {
+      try (OutputStream out = Files.newOutputStream(outDir.resolve(srtName))) {
+        client.downloadOutput(srtName, out);
+      }
+      srtBytes = Files.size(outDir.resolve(srtName));
+    }
+    System.out.println("VIDEO done totalMs=" + (System.currentTimeMillis() - t0)
+        + " output=" + outputName + " videoBytes=" + Files.size(videoOut)
+        + " srt=" + srtName + " srtBytes=" + srtBytes + " result=" + result);
+  }
+
+  /**
+   * Real Gemini Live with a real key and a real 16 kHz PCM speech file. Audio is
+   * streamed in 50 ms chunks, exactly like CaptureSource does on the phone.
+   *   geminifile <wsUrl|real> <key> <modelType> <targetLang> <modelId> <pcm16k.raw> <outRawPcm>
+   */
+  private static void geminiFile(String[] args) throws Exception {
+    String wsArg = args[1];
+    String key = args[2];
+    String modelType = args[3];
+    String target = args[4];
+    String modelId = args[5];
+    short[] pcm = AudioCodec.bytesToPcm16(Files.readAllBytes(Paths.get(args[6])));
+    final String outPath = args[7];
+    Settings settings = new Settings();
+    settings.geminiKey = key;
+    settings.geminiModelType = modelType;
+    settings.targetLang = target;
+    settings.sourceLang = "auto";
+    settings.geminiModel = modelId;
+
+    final ByteArrayOutputStream out = new ByteArrayOutputStream();
+    final AtomicInteger chunks = new AtomicInteger();
+    final AtomicInteger rate = new AtomicInteger(24000);
+    final AtomicLong lastAudioAt = new AtomicLong();
+    final AtomicReference<String> source = new AtomicReference<>("");
+    final AtomicReference<String> targetText = new AtomicReference<>("");
+    final AtomicReference<String> error = new AtomicReference<>("");
+    final List<String> statuses = Collections.synchronizedList(new ArrayList<>());
+    final CountDownLatch live = new CountDownLatch(1);
+    final CountDownLatch failed = new CountDownLatch(1);
+    final CountDownLatch turnDone = new CountDownLatch(1);
+
+    GeminiLiveClient client = new GeminiLiveClient(settings, modelId, "real".equals(wsArg) ? null : wsArg, new GeminiLiveClient.Callback() {
+      public void onStatus(String state, String message) {
+        statuses.add(state + ":" + message);
+        if ("live".equals(state)) live.countDown();
+      }
+      public void onAudio(short[] audio, int sampleRate) {
+        chunks.incrementAndGet();
+        rate.set(sampleRate);
+        lastAudioAt.set(System.currentTimeMillis());
+        synchronized (out) {
+          out.write(AudioCodec.pcm16ToBytes(audio), 0, audio.length * 2);
+        }
+      }
+      public void onSubtitle(String stream, String text, boolean done) {
+        if ("source".equals(stream)) source.set(text);
+        else targetText.set(text);
+        if (done && "target".equals(stream)) turnDone.countDown();
+      }
+      public void onError(String message) {
+        error.set(message);
+        failed.countDown();
+      }
+      public void onInterrupted() {}
+    });
+    long t0 = System.currentTimeMillis();
+    client.connect();
+    boolean ready = live.await(20, TimeUnit.SECONDS);
+    System.out.println("GEMINI setup live=" + ready + " afterMs=" + (System.currentTimeMillis() - t0)
+        + " statuses=" + statuses + " error=[" + error.get() + "]");
+    if (!ready) {
+      client.stop();
+      throw new AssertionError("gemini setup failed: " + statuses + " error=" + error.get());
+    }
+    int sentChunks = 0;
+    for (int start = 0; start < pcm.length; start += 800) {
+      short[] chunk = Arrays.copyOfRange(pcm, start, Math.min(start + 800, pcm.length));
+      client.sendAudio(chunk);
+      sentChunks += 1;
+      Thread.sleep(50);
+    }
+    System.out.println("GEMINI sent samples=" + pcm.length + " chunks=" + sentChunks);
+    long deadline = System.currentTimeMillis() + 40000;
+    while (System.currentTimeMillis() < deadline) {
+      if (turnDone.getCount() == 0) break;
+      if (failed.getCount() == 0 && lastAudioAt.get() == 0) break;
+      long last = lastAudioAt.get();
+      if (last > 0 && System.currentTimeMillis() - last > 5000) break;
+      Thread.sleep(100);
+    }
+    client.stop();
+    byte[] audioBytes;
+    synchronized (out) {
+      audioBytes = out.toByteArray();
+    }
+    Files.write(Paths.get(outPath), audioBytes);
+    int samples = audioBytes.length / 2;
+    double rms = samples > 0 ? AudioCodec.rms(AudioCodec.bytesToPcm16(audioBytes), samples) : 0;
+    System.out.println("GEMINI result chunks=" + chunks.get() + " samples=" + samples + " rate=" + rate.get()
+        + " rms=" + String.format("%.4f", rms) + " bytes=" + audioBytes.length
+        + " source=[" + source.get() + "] target=[" + targetText.get() + "] error=[" + error.get() + "]");
+    if (!error.get().isEmpty() || samples == 0) throw new AssertionError("gemini session failed: " + error.get());
   }
 
   /** Manual check of the REST key test against the real Gemini API. */

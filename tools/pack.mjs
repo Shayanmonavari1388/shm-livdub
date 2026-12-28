@@ -64,7 +64,7 @@ function zipDir(sourceDir, outFile, files = walk(sourceDir), nameFor) {
 
     // Unix permissions so that shell scripts, the launcher and the bundled
     // node binary keep their execute bit when the zip is unpacked on Linux.
-    const mode = /(\.sh$|\/livdub-runtime$|\/node$)/.test(name) ? 0o100755 : 0o100644;
+    const mode = /(\.sh$|\/livdub-runtime$|\/node$|\/gradlew$)/.test(name) ? 0o100755 : 0o100644;
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(0x0314, 4); // made by: Unix
@@ -107,14 +107,14 @@ zipDir(runtimeDir, join(outDir, `shm-livdub-local-runtime-${runtimeManifest.vers
 // The full source tree, ready to upload to GitHub: no build output, no caches.
 // The Android signing keystore is generated on the build machine and must not
 // be published with the source.
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'staging', 'keystore']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'staging', 'keystore', '.gradle', '.idea']);
 function walkSource(dir, files = []) {
   for (const entry of readdirSync(dir)) {
     if (SKIP_DIRS.has(entry)) continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       walkSource(full, files);
-    } else if (entry === 'ui-panel.png' || /\.(zip|exe|tar\.gz|sha256|apk)$/.test(entry)) {
+    } else if (entry === 'ui-panel.png' || entry === 'local.properties' || entry.endsWith('.iml') || /\.(zip|exe|tar\.gz|sha256|apk)$/.test(entry)) {
       continue;
     } else {
       files.push(full);
@@ -150,6 +150,24 @@ const androidEntries = walk(join(root, 'android'))
 if (apkEntry) androidEntries.push([join(outDir, apkEntry), `apk/${apkEntry}`]);
 nameMapZip(androidZip, androidEntries);
 
+// Android Studio project (Gradle wrapper included): unzip and open the folder.
+function walkStudio(dir, files = []) {
+  for (const entry of readdirSync(dir)) {
+    if (entry === 'build' || entry === '.gradle' || entry === '.idea' || entry === 'apk') continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) walkStudio(full, files);
+    else if (entry !== 'local.properties' && !entry.endsWith('.iml')) files.push(full);
+  }
+  return files;
+}
+const studioDir = join(root, 'android-studio');
+const studioZipName = `shm-livdub-android-studio-${androidVersion}.zip`;
+const studioZip = join(outDir, studioZipName);
+const studioRoot = `shm-livdub-android-studio-${androidVersion}`;
+const studioEntries = walkStudio(studioDir).map((file) => [file, `${studioRoot}/${relative(studioDir, file).split('\\').join('/')}`]);
+if (apkEntry) studioEntries.push([join(outDir, apkEntry), `${studioRoot}/apk/${apkEntry}`]);
+nameMapZip(studioZip, studioEntries);
+
 const linuxName = `shm-livdub-local-runtime-${runtimeManifest.version}-linux-x64`;
 const linuxStage = join(root, 'build', 'linux', linuxName);
 const linuxZip = join(completeDir, `${linuxName}.zip`);
@@ -169,10 +187,15 @@ nameMapZip(docsZip, walk(join(root, 'docs')).map((file) => [file, `docs/${relati
 const completeName = `shm-livdub-complete-${rootPackage.version}.zip`;
 const completeEntries = [
   [join(root, 'installer', 'COMPLETE-README.txt'), 'README.txt'],
+  [join(root, 'docs', 'tutorial-fa.md'), 'TUTORIAL-FA.md'],
   [androidZip, `android/${basename(androidZip)}`],
+  [studioZip, `android/${studioZipName}`],
   [join(outDir, `shm-livdub-ai-${manifest.version}.zip`), `extension/shm-livdub-ai-${manifest.version}.zip`],
   [join(outDir, `shm-livdub-local-runtime-${runtimeManifest.version}.zip`), `runtime/shm-livdub-local-runtime-${runtimeManifest.version}.zip`],
   ...(existsSync(linuxZip) ? [[linuxZip, `linux/${basename(linuxZip)}`]] : []),
+  ...readdirSync(outDir)
+    .filter((entry) => /\.(deb|deb\.sha256)$/.test(entry))
+    .map((entry) => [join(outDir, entry), `linux/${entry}`]),
   [windowsZip, `windows/${basename(windowsZip)}`],
   [docsZip, `docs/${basename(docsZip)}`],
   [join(outDir, `shm-livdub-source-${rootPackage.version}.zip`), `source/shm-livdub-source-${rootPackage.version}.zip`],
