@@ -68,6 +68,14 @@ jobs:
           chmod +x runtime/native-bin/tinyasr-cli
           ./runtime/native-bin/tinyasr-cli --version
           cp runtime/native-bin/tinyasr-cli dist/tinyasr-cli-linux-x64
+      - name: Bundle ffmpeg (Linux)
+        run: |
+          curl -fL --retry 3 -o /tmp/ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
+          mkdir -p /tmp/ffmpeg-extract runtime/native-bin
+          tar -xJf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg-extract
+          cp "$(find /tmp/ffmpeg-extract -name ffmpeg -type f | head -n 1)" runtime/native-bin/ffmpeg
+          chmod +x runtime/native-bin/ffmpeg
+          ./runtime/native-bin/ffmpeg -version | head -n 1
       - name: Build extension, runtime and source zips
         run: npm run zip
       - name: Build the Linux package
@@ -77,7 +85,7 @@ jobs:
       - name: Build the Linux desktop package (bundled Node.js)
         run: |
           node tools/build-desktop.mjs linux
-          cd dist/desktop && tar -czf ../shm-livdub-1.1.12-linux-x64.tar.gz shm-livdub-1.1.12-linux-x64
+          cd dist/desktop && tar -czf ../shm-livdub-1.1.13-linux-x64.tar.gz shm-livdub-1.1.13-linux-x64
       - name: Rebuild the complete zip so it includes the Linux packages
         run: node tools/pack.mjs
       - uses: actions/upload-artifact@v4
@@ -142,9 +150,18 @@ jobs:
           cargo build --release --features c-api --manifest-path tinyasr-upstream\Cargo.toml
           if not exist runtime\native-bin mkdir runtime\native-bin
           if not exist dist mkdir dist
-          cl /nologo /O2 runtime\native\tinyasr-cli.c /I tinyasr-upstream\include tinyasr-upstream\target\release\tinyasr.lib ws2_32.lib userenv.lib bcrypt.lib ntdll.lib  synchronization.lib synchronization.lib synchronization.lib synchronization.lib synchronization.lib /Fe:runtime\native-bin\tinyasr-cli.exe
+          cl /nologo /O2 runtime\native\tinyasr-cli.c /I tinyasr-upstream\include tinyasr-upstream\target\release\tinyasr.lib ws2_32.lib userenv.lib bcrypt.lib ntdll.lib synchronization.lib /Fe:runtime\native-bin\tinyasr-cli.exe
           runtime\native-bin\tinyasr-cli.exe --version
           copy /y runtime\native-bin\tinyasr-cli.exe dist\tinyasr-cli-win32-x64.exe
+      - name: Bundle ffmpeg (Windows)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ffmpeg.zip
+          Expand-Archive -LiteralPath ffmpeg.zip -DestinationPath ffmpeg-extract -Force
+          $exe = Get-ChildItem -Path ffmpeg-extract -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force runtime/native-bin | Out-Null
+          Copy-Item $exe.FullName runtime/native-bin/ffmpeg.exe
+          & runtime/native-bin/ffmpeg.exe -version | Select-Object -First 1
       - name: Install Inno Setup 6
         run: choco install innosetup -y --no-progress
       - name: Build the Windows setup
@@ -154,13 +171,16 @@ jobs:
         shell: pwsh
         run: |
           node tools/build-desktop.mjs windows
-          Compress-Archive -Path dist/desktop/shm-livdub-1.1.12-windows-x64 -DestinationPath dist/shm-livdub-1.1.12-windows-x64.zip
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          (Get-Content -Raw installer/windows/launcher.cs).Replace('__VERSION__', '1.4.6') | Set-Content -Encoding UTF8 launcher.cs
+          & $csc /nologo /target:winexe /platform:x64 /win32icon:installer/icons/shm-livdub.ico /reference:System.Windows.Forms.dll /out:dist/desktop/shm-livdub-1.1.13-windows-x64/ShM-LiveDub.exe launcher.cs
+          Compress-Archive -Path dist/desktop/shm-livdub-1.1.13-windows-x64 -DestinationPath dist/shm-livdub-1.1.13-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-setup
           path: |
             dist/*.exe
-            dist/shm-livdub-1.1.12-windows-x64.zip
+            dist/shm-livdub-1.1.13-windows-x64.zip
             dist/tinyasr-cli-win32-x64.exe
 
   macos-package:
@@ -192,18 +212,26 @@ jobs:
           chmod +x runtime/native-bin/tinyasr-cli
           ./runtime/native-bin/tinyasr-cli --version
           cp runtime/native-bin/tinyasr-cli dist/tinyasr-cli-darwin-x64
+      - name: Bundle ffmpeg (macOS)
+        run: |
+          curl -fL --retry 3 -o /tmp/ffmpeg.zip https://evermeet.cx/ffmpeg/getrelease/zip
+          mkdir -p /tmp/ffmpeg-extract runtime/native-bin
+          unzip -o /tmp/ffmpeg.zip -d /tmp/ffmpeg-extract
+          cp "$(find /tmp/ffmpeg-extract -name ffmpeg -type f | head -n 1)" runtime/native-bin/ffmpeg
+          chmod +x runtime/native-bin/ffmpeg
+          ./runtime/native-bin/ffmpeg -version | head -n 1
       - name: Build the macOS desktop package (bundled Node.js)
         run: |
           node tools/build-desktop.mjs macos
           cd dist/desktop
-          tar -czf ../shm-livdub-1.1.12-macos-x64.tar.gz shm-livdub-1.1.12-macos-x64
-          zip -qry ../shm-livdub-1.1.12-macos-x64.zip shm-livdub-1.1.12-macos-x64
+          tar -czf ../shm-livdub-1.1.13-macos-x64.tar.gz shm-livdub-1.1.13-macos-x64
+          zip -qry ../shm-livdub-1.1.13-macos-x64.zip shm-livdub-1.1.13-macos-x64
       - uses: actions/upload-artifact@v4
         with:
           name: macos-package
           path: |
-            dist/shm-livdub-1.1.12-macos-x64.tar.gz
-            dist/shm-livdub-1.1.12-macos-x64.zip
+            dist/shm-livdub-1.1.13-macos-x64.tar.gz
+            dist/shm-livdub-1.1.13-macos-x64.zip
             dist/tinyasr-cli-darwin-x64
 
   github-release:
@@ -225,8 +253,8 @@ jobs:
           cat ../SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.12
-          name: Sh.M LiveDub AI v1.1.12
+          tag_name: v1.1.13
+          name: Sh.M LiveDub AI v1.1.13
           body_path: RELEASE-NOTES.md
           files: |
             artifacts/**/*
