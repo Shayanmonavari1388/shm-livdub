@@ -26,7 +26,7 @@ import {
 } from './registry.js';
 import { recommend, recommendAll, installedModels, AUTO_PROFILE } from './recommend.js';
 import { downloadFile, createJob } from './downloader.js';
-import { runSetup, downloadModelFiles, ensureEngines, ensureFfmpeg } from './setup.js';
+import { runSetup, downloadModelFiles, ensureEngines, ensureFfmpeg, repairInstalled, modelFilesPresent } from './setup.js';
 import { WarmPool } from './warm.js';
 import { dubVideo, safeBaseName } from './video.js';
 import {
@@ -49,7 +49,7 @@ import {
 } from './pipeline.js';
 
 export const DEFAULT_PORT = 8747;
-export const RUNTIME_VERSION = '1.4.6';
+export const RUNTIME_VERSION = '1.4.7';
 
 export function homeDir() {
   return process.env.LIVDUB_HOME || join(homedir(), '.shm-livdub');
@@ -172,7 +172,7 @@ async function sendUiFile(res, name) {
 /* --------------------------- install job --------------------------- */
 
 async function installModels({ ids, dir, onProgress, signal }) {
-  const installed = await readInstalled(dir);
+  const installed = await repairInstalled(dir);
   let index = 0;
   for (const id of ids) {
     const model = getModel(id);
@@ -180,6 +180,10 @@ async function installModels({ ids, dir, onProgress, signal }) {
     if (!model.installable) throw new Error(`not-installable:${id}`);
     index += 1;
     onProgress({ current: id, done: index - 1 });
+    if (installed[id] && (await modelFilesPresent(dir, model))) {
+      onProgress({ current: `${id} already installed, skipped`, done: index });
+      continue;
+    }
 
     if (model.engine === 'tinyasr') {
       // Installing the light model from the catalogue also installs its
@@ -319,7 +323,7 @@ export async function createRuntimeServer({
   }
 
   async function installedMap() {
-    return readInstalled(dir);
+    return repairInstalled(dir);
   }
 
   async function savedProfile() {
@@ -767,6 +771,7 @@ export async function createRuntimeServer({
           profile,
           targetLang: body.targetLang || 'fa',
           sourceLang: body.sourceLang || 'auto',
+          prerequisitesOnly: Boolean(body.prerequisitesOnly),
           log: (line) => {
             job.current = String(line).slice(0, 200);
           },
@@ -784,6 +789,9 @@ export async function createRuntimeServer({
               benchmark: result.benchmark || null,
               ready: result.ready,
               models: result.plan.models,
+              prerequisitesOnly: Boolean(result.prerequisitesOnly),
+              reusedInstalled: Boolean(result.plan.reusedInstalled),
+              skipped: result.models ? result.models.skipped : [],
               failed: result.models ? result.models.failed : [],
             };
             void sendWebhook('setup.completed', job.result);
@@ -805,11 +813,17 @@ export async function createRuntimeServer({
           targetLang: url.searchParams.get('target') || 'fa',
         };
         const profile = url.searchParams.get('profile');
-        json(res, 200, {
-          ok: true,
-          hardware: hw,
-          plans: profile ? [recommend(hw, { ...options, profile })] : recommendAll(hw, options),
+        const installed = await installedMap();
+        const plans = (profile ? [recommend(hw, { ...options, profile })] : recommendAll(hw, options)).map((plan) => {
+          const rows = ['stt', 'translate', 'tts'].map((stage) => plan[stage]).filter(Boolean);
+          const remaining = rows.filter((item) => !installed[item.model.id]);
+          return {
+            ...plan,
+            installedIds: rows.filter((item) => installed[item.model.id]).map((item) => item.model.id),
+            remainingDownloadMb: remaining.reduce((sum, item) => sum + item.model.downloadMb, 0),
+          };
         });
+        json(res, 200, { ok: true, hardware: hw, plans });
         return;
       }
 

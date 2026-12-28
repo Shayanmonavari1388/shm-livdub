@@ -16,8 +16,8 @@ import { downloadFile } from './downloader.js';
 import { detectEngines, findProgram, ENGINE_BINARIES } from './engines.js';
 import { detectHardware } from './hardware.js';
 import { recommend, installedModels, AUTO_PROFILE } from './recommend.js';
-import { getModel, commercialStatus } from './registry.js';
-import { probePipeline, readInstalled } from './pipeline.js';
+import { getModel, listModels, commercialStatus } from './registry.js';
+import { probePipeline, readInstalled, writeInstalled } from './pipeline.js';
 import { loadMeasured, measuredFromBench, runBenchmark } from './bench.js';
 
 /** GitHub releases that carry ready binaries. One pattern per platform. */
@@ -47,7 +47,7 @@ export const PIPER_URLS = {
 export const FFMPEG_URLS = {
   win32: 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip',
   linux: 'https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz',
-  darwin: 'https://evermeet.cx/ffmpeg/getrelease/zip',
+  darwin: 'https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-x64.gz',
 };
 
 /**
@@ -68,24 +68,28 @@ export async function ensureFfmpeg({
   const url = FFMPEG_URLS[platformKey(platform)];
   if (!url) throw new Error('ffmpeg-has-no-build-for-this-os');
   await fs.mkdir(binDir, { recursive: true });
-  const archive = join(binDir, platformKey(platform) === 'linux' ? 'ffmpeg.tar.xz' : 'ffmpeg.zip');
+  const archive = join(binDir, platformKey(platform) === 'linux' ? 'ffmpeg.tar.xz' : platformKey(platform) === 'darwin' ? 'ffmpeg.gz' : 'ffmpeg.zip');
   log('در حال نصب خودکار ffmpeg…');
   await download({ url, dest: archive, onProgress: (event) => log(`  ffmpeg ${progressText(event)}`) });
-  const extractDir = join(binDir, 'ffmpeg-extract');
-  await fs.rm(extractDir, { recursive: true, force: true });
-  await extractArchive(archive, extractDir, platform);
-  const found = await findProgram(extractDir, ENGINE_BINARIES.ffmpeg, 4);
-  if (!found) throw new Error('ffmpeg-missing');
   const target = join(binDir, platformKey(platform) === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
-  await fs.copyFile(found, target);
+  if (archive.endsWith('.gz')) {
+    await gunzipFile(archive, target);
+  } else {
+    const extractDir = join(binDir, 'ffmpeg-extract');
+    await fs.rm(extractDir, { recursive: true, force: true });
+    await extractArchive(archive, extractDir, platform);
+    const found = await findProgram(extractDir, ENGINE_BINARIES.ffmpeg, 4);
+    if (!found) throw new Error('ffmpeg-missing');
+    await fs.copyFile(found, target);
+    await fs.rm(extractDir, { recursive: true, force: true });
+  }
   if (platformKey(platform) !== 'win32') await fs.chmod(target, 0o755);
-  await fs.rm(extractDir, { recursive: true, force: true });
   await fs.rm(archive, { force: true });
   return target;
 }
 
 /** LiveDub release that carries the prebuilt TinyASR command-line engine. */
-export const TINYASR_RELEASE_TAG = 'v1.1.13';
+export const TINYASR_RELEASE_TAG = 'v1.1.14';
 
 /** Download URL of the TinyASR engine for one operating system and CPU. */
 export function tinyAsrEngineUrl(platform = process.platform, arch = process.arch) {
@@ -334,6 +338,80 @@ async function gunzipFile(source, dest) {
   await fs.rename(part, dest);
 }
 
+
+async function nonEmptyFile(path) {
+  return fs.stat(path).then((stat) => stat.isFile() && stat.size > 0).catch(() => false);
+}
+
+/** Runtime files that prove one catalogue model is already on disk. */
+export function modelRuntimePaths(dir, model) {
+  const files = [
+    { file: model.file, runtimeFile: model.runtimeFile },
+    ...(Array.isArray(model.extraFiles) ? model.extraFiles : []),
+  ];
+  const paths = files.map((item) => join(dir, model.id, item.runtimeFile || item.file));
+  if (model.configUrl) paths.push(`${paths[0]}.json`);
+  return paths;
+}
+
+export async function modelFilesPresent(dir, model) {
+  if (!model || !model.file) return false;
+  for (const path of modelRuntimePaths(dir, model)) {
+    if (!(await nonEmptyFile(path))) return false;
+  }
+  return true;
+}
+
+/**
+ * Repair installed.json from the files already on disk. Older installs and
+ * interrupted setups could leave complete model files without a registry
+ * entry; those models must be recognised, never downloaded again.
+ */
+export async function repairInstalled(dir) {
+  const installed = await readInstalled(dir);
+  let changed = false;
+  for (const model of listModels({ installable: true })) {
+    if (!(await modelFilesPresent(dir, model))) continue;
+    const target = modelRuntimePaths(dir, model)[0];
+    if (!installed[model.id] || installed[model.id].file !== target) {
+      installed[model.id] = {
+        ...(installed[model.id] || {}),
+        id: model.id,
+        stage: model.stage,
+        name: model.name,
+        version: model.version,
+        file: target,
+        installedAt: (installed[model.id] && installed[model.id].installedAt) || new Date().toISOString(),
+        commercial: commercialStatus(model),
+      };
+      changed = true;
+    }
+  }
+  if (changed) await writeInstalled(dir, installed);
+  return installed;
+}
+
+/** Install only the prerequisite programs; never download a model. */
+export async function installPrerequisites({
+  dir,
+  profile = AUTO_PROFILE,
+  sourceLang = 'auto',
+  targetLang = 'fa',
+  hardware = null,
+  log = () => {},
+  download = downloadFile,
+} = {}) {
+  await fs.mkdir(dir, { recursive: true });
+  const installed = await repairInstalled(dir);
+  const detected = hardware || (await detectHardware({ modelsDir: dir }));
+  detected.measured = await loadMeasured(dir);
+  const plan = setupPlan(detected, { profile, targetLang, sourceLang });
+  const sttModel = installedModels(installed, detected, { targetLang, sourceLang, profile: plan.profile }).stt;
+  const sttEngine = (sttModel && sttModel.engine) || (plan.stt && plan.stt.model.engine) || 'whisper.cpp';
+  const engines = await ensureEngines({ dir, sttEngine, log, download });
+  return { ok: engines.ready, prerequisitesOnly: true, engines, installed: Object.keys(installed) };
+}
+
 /**
  * Download every file one catalogue model needs and unpack gzipped runtime
  * files (Telegram TinyASR ships .tzf.gz plus a gzipped Silero VAD).
@@ -358,6 +436,10 @@ export async function downloadModelFiles({
     const archivePath = join(modelDir, item.file);
     const runtimePath = join(modelDir, item.runtimeFile || item.file);
     if (!mainRuntimePath) mainRuntimePath = runtimePath;
+    if (await nonEmptyFile(runtimePath)) {
+      log(`model ${model.id}: already installed, skipped`);
+      continue;
+    }
     const expectedBytes = await remoteSizeImpl(item.url);
     await download({
       url: item.url,
@@ -372,9 +454,9 @@ export async function downloadModelFiles({
       await fs.rm(archivePath, { force: true });
     }
   }
-  if (model.configUrl) {
+  if (model.configUrl && !(await nonEmptyFile(`${mainRuntimePath}.json`))) {
     await download({ url: model.configUrl, dest: `${mainRuntimePath}.json`, signal });
-    if (model.stage === 'tts') {
+    if (model.stage === 'tts' && (await nonEmptyFile(`${mainRuntimePath}.json`))) {
       const config = JSON.parse(await fs.readFile(`${mainRuntimePath}.json`, 'utf8'));
       if (!voiceIsCompatible(config)) {
         await fs.rm(mainRuntimePath, { force: true });
@@ -388,7 +470,7 @@ export async function downloadModelFiles({
 
 /** Install the models of one plan into <models>, skipping what is there. */
 export async function installPlanModels({ dir, ids, log = () => {}, download = downloadFile }) {
-  const installed = await readInstalled(dir);
+  const installed = await repairInstalled(dir);
   const results = { installed: [], skipped: [], failed: [] };
 
   for (const id of ids) {
@@ -447,6 +529,7 @@ export async function runSetup({
   sourceLang = 'auto',
   withEngines = true,
   withBench = true,
+  prerequisitesOnly = false,
   hardware = null,
   log = () => {},
   download = downloadFile,
@@ -454,10 +537,28 @@ export async function runSetup({
   const output = { ok: false, dir, requestedProfile: profile };
   await fs.mkdir(dir, { recursive: true });
 
+  if (prerequisitesOnly) {
+    const result = await installPrerequisites({ dir, profile, targetLang, sourceLang, hardware, log, download });
+    return { ...result, dir, requestedProfile: profile, plan: { profile, models: [] }, models: { installed: [], skipped: result.installed, failed: [] } };
+  }
+  const alreadyInstalled = await repairInstalled(dir);
   const detected = hardware || (await detectHardware({ modelsDir: dir }));
   // A benchmark from an earlier setup is real data about this machine.
   detected.measured = await loadMeasured(dir);
   const plan = setupPlan(detected, { profile, targetLang, sourceLang });
+  // A complete installed set is reused as-is. Pressing setup again must
+  // never pick (and download) a different model just because hardware,
+  // free RAM or a benchmark changed since the first install. Installing a
+  // different model stays an explicit catalogue action.
+  const existing = installedModels(alreadyInstalled, detected, { targetLang, sourceLang, profile: plan.profile });
+  const reusedInstalled = Boolean(existing.stt && existing.translate && existing.tts);
+  if (reusedInstalled) {
+    for (const stage of ['stt', 'translate', 'tts']) {
+      plan[stage] = { model: existing[stage], latency: plan[stage] ? plan[stage].latency : 'fast', place: plan[stage] ? plan[stage].place : 'cpu' };
+    }
+    plan.downloadMb = 0;
+    plan.ready = true;
+  }
   // Remember the chosen size profile, so an installed light TinyASR model is
   // really used instead of a larger Whisper model left from an earlier setup.
   await fs.writeFile(
@@ -482,7 +583,8 @@ export async function runSetup({
     requestedProfile: plan.requestedProfile || profile,
     autoReason: plan.autoReason || null,
     ready: plan.ready,
-    downloadMb: plan.downloadMb,
+    downloadMb: reusedInstalled ? 0 : plan.downloadMb,
+    reusedInstalled,
     warnings: plan.warnings,
     models: ['stt', 'translate', 'tts']
       .map((stage) => plan[stage] && { stage, id: plan[stage].model.id, name: plan[stage].model.name })
@@ -506,7 +608,7 @@ export async function runSetup({
   output.ok = output.ready;
 
   /* Measure the installed models, so the next automatic plan uses real speed. */
-  if (withBench && probe.ready) {
+  if (withBench && probe.ready && !reusedInstalled) {
     try {
       log('benchmark: measuring the installed models');
       output.benchmark = await runBenchmark({

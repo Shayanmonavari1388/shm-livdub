@@ -10,6 +10,9 @@ import {
   setupPlan,
   tinyAsrEngineUrl,
   downloadModelFiles,
+  installPlanModels,
+  repairInstalled,
+  installPrerequisites,
 } from '../runtime/src/setup.js';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -148,6 +151,48 @@ test('setup unpacks the gzipped TinyASR model and VAD files', async () => {
       await fs.readFile(join(dir, 'tinyasr-en-fa', 'silero_vad.onnx'), 'utf8'),
       'vad-bytes',
     );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+
+test('an installed model on disk is recognised and never downloaded again', async () => {
+  const dir = await fs.mkdtemp(join(tmpdir(), 'livdub-installed-skip-'));
+  try {
+    const model = getModel('tinyasr-en-fa');
+    await fs.mkdir(join(dir, model.id), { recursive: true });
+    await fs.writeFile(join(dir, model.id, model.runtimeFile), 'model-bytes');
+    await fs.writeFile(join(dir, model.id, 'silero_vad.onnx'), 'vad-bytes');
+    // No installed.json at all: the files alone must prove installation.
+    const repaired = await repairInstalled(dir);
+    assert.ok(repaired[model.id], 'repairInstalled must register the on-disk model');
+    let downloads = 0;
+    const download = async () => { downloads += 1; throw new Error('must-not-download'); };
+    const settled = await installPlanModels({ dir, ids: [model.id], download });
+    assert.deepEqual(settled.results.skipped, [model.id]);
+    assert.equal(downloads, 0);
+    const target = await downloadModelFiles({ dir, model, download, remoteSizeImpl: async () => null });
+    assert.equal(await fs.readFile(target, 'utf8'), 'model-bytes');
+    assert.equal(downloads, 0);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+test('prerequisites-only install never downloads a model', async () => {
+  const dir = await fs.mkdtemp(join(tmpdir(), 'livdub-prereq-'));
+  try {
+    const urls = [];
+    const download = async ({ url, dest }) => {
+      urls.push(url);
+      await fs.mkdir(join(dest, '..'), { recursive: true });
+      await fs.writeFile(dest, 'program-bytes');
+      return { ok: true };
+    };
+    const result = await installPrerequisites({ dir, hardware: WEAK, download });
+    assert.equal(result.prerequisitesOnly, true);
+    assert.ok(urls.every((url) => !/huggingface|qwen|whisper.*\.bin|ggml/i.test(url)), `model URL downloaded: ${urls}`);
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }

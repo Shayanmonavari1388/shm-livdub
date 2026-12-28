@@ -17,7 +17,7 @@ if (!['windows', 'macos', 'linux'].includes(platform)) {
   process.exit(1);
 }
 const arch = process.arch; // x64 | arm64
-const version = '1.1.13';
+const version = '1.1.14';
 const name = `shm-livdub-${version}-${platform}-${arch}`;
 const out = join(root, 'dist', 'desktop', name);
 

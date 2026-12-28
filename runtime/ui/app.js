@@ -68,7 +68,7 @@ function setProgress(percent) {
 
 function setBusy(busy) {
   state.busy = busy;
-  for (const id of ['btn-setup', 'setup-profile', 'btn-bench', 'btn-translate', 'btn-speak', 'btn-folder', 'btn-copy', 'btn-report', 'btn-stop']) {
+  for (const id of ['btn-setup', 'btn-prereq', 'setup-profile', 'btn-bench', 'btn-translate', 'btn-speak', 'btn-folder', 'btn-copy', 'btn-report', 'btn-stop']) {
     $(id).disabled = busy;
   }
   document.querySelectorAll('#models button').forEach((button) => {
@@ -255,8 +255,11 @@ async function refreshSetupPlan() {
       return null;
     }
     const names = [plan.stt, plan.translate, plan.tts].filter(Boolean).map((item) => item.model.name).join(' + ');
-    const size = plan.downloadMb >= 1024 ? `${faNumber(plan.downloadMb / 1024, 2)} گیگابایت` : `${faNumber(plan.downloadMb, 0)} مگابایت`;
-    $('setup-plan').textContent = `${PROFILE_LABEL[profile]} برای این سیستم: ${names} — حجم دانلود مدل‌ها حدود ${size}.`;
+    const remainingMb = plan.remainingDownloadMb ?? plan.downloadMb;
+    const size = remainingMb >= 1024 ? `${faNumber(remainingMb / 1024, 2)} گیگابایت` : `${faNumber(remainingMb, 0)} مگابایت`;
+    $('setup-plan').textContent = remainingMb === 0
+      ? `${PROFILE_LABEL[profile]} برای این سیستم: ${names} — همه مدل‌ها نصب‌اند و دوباره دانلود نمی‌شوند.`
+      : `${PROFILE_LABEL[profile]} برای این سیستم: ${names} — فقط مدل‌های نصب‌نشده دانلود می‌شوند، حدود ${size}.`;
     return plan;
   } catch (error) {
     $('setup-plan').textContent = `برنامه مدل خوانده نشد: ${error.message}`;
@@ -264,15 +267,15 @@ async function refreshSetupPlan() {
   }
 }
 
-async function runSetup({ automatic = false } = {}) {
+async function runSetup({ automatic = false, prerequisitesOnly = false } = {}) {
   if (state.busy) return;
   setBusy(true);
   setProgress(3);
-  log(automatic ? 'بررسی خودکار شروع شد.' : `نصب با انتخاب ${PROFILE_LABEL[selectedProfile()]} شروع شد.`);
+  log(prerequisitesOnly ? 'فقط پیش‌نیازها نصب می‌شوند؛ هیچ مدلی دانلود نمی‌شود.' : automatic ? 'بررسی خودکار شروع شد.' : `نصب با انتخاب ${PROFILE_LABEL[selectedProfile()]} شروع شد.`);
   try {
     const started = await api('/v1/setup', {
       method: 'POST',
-      body: JSON.stringify({ profile: selectedProfile(), targetLang: $('video-target').value || 'fa', sourceLang: $('video-source').value || 'auto' }),
+      body: JSON.stringify({ profile: selectedProfile(), targetLang: $('video-target').value || 'fa', sourceLang: $('video-source').value || 'auto', prerequisitesOnly }),
     });
     const job = await followJob(started.job.id, (update) => {
       const percent = update.total ? (update.done / update.total) * 100 : 12;
@@ -282,7 +285,7 @@ async function runSetup({ automatic = false } = {}) {
     if (job.state === 'done') {
       setProgress(100);
       const result = job.result || {};
-      log(`آماده شد. پروفایل: ${result.profile}${result.autoReason ? ` — ${result.autoReason}` : ''}`, 'ok');
+      log(result.prerequisitesOnly ? 'پیش‌نیازها آماده شد؛ مدلی دانلود نشد.' : result.reusedInstalled ? 'مدل‌های نصب‌شده دوباره استفاده شدند؛ دانلود تازه‌ای انجام نشد.' : `آماده شد. پروفایل: ${result.profile}${result.autoReason ? ` — ${result.autoReason}` : ''}`, 'ok');
       if (result.benchmark) log(benchLine(result.benchmark), 'ok');
       if (result.failed && result.failed.length) {
         log(`نصب نشد: ${result.failed.map((item) => item.id || item).join('، ')}`, 'bad');
@@ -859,6 +862,7 @@ async function copyReport() {
 }
 
 $('btn-setup').addEventListener('click', () => runSetup({}));
+$('btn-prereq').addEventListener('click', () => runSetup({ prerequisitesOnly: true }));
 $('btn-bench').addEventListener('click', runBench);
 $('btn-folder').addEventListener('click', openFolder);
 $('btn-copy').addEventListener('click', copyCode);
