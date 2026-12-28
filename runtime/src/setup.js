@@ -20,14 +20,34 @@ import { getModel, listModels, commercialStatus } from './registry.js';
 import { probePipeline, readInstalled, writeInstalled } from './pipeline.js';
 import { loadMeasured, measuredFromBench, runBenchmark } from './bench.js';
 
-/** GitHub releases that carry ready binaries. One pattern per platform. */
-export const ENGINE_SOURCES = {
+/**
+ * Ready binaries, pinned to one tested release per engine.
+ *
+ * The old code asked the GitHub API for the newest release. That API is
+ * rate-limited for anonymous callers (60 requests/hour per address), so on
+ * a shared address the engine download failed with github-403 and offline
+ * mode stayed not-ready. A pinned direct download needs no API at all.
+ * whisper.cpp publishes ready binaries for Windows only; on Linux and macOS
+ * the light TinyASR engine is installed instead (see ensureEngines).
+ */
+export const ENGINE_URLS = {
   stt: {
-    repo: 'ggerganov/whisper.cpp',
-    win32: /^whisper-bin-x64\.zip$/,
-    linux: /^whisper-bin-ubuntu-x64\.tar\.gz$/,
-    darwin: /^whisper-bin-macos-arm64\.zip$/,
+    win32:
+      'https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.2/whisper-bin-x64.zip',
   },
+  translate: {
+    win32:
+      'https://github.com/ggml-org/llama.cpp/releases/download/b13394/llama-b13394-bin-win-cpu-x64.zip',
+    linux:
+      'https://github.com/ggml-org/llama.cpp/releases/download/b13394/llama-b13394-bin-ubuntu-x64.tar.gz',
+    darwin:
+      'https://github.com/ggml-org/llama.cpp/releases/download/b13394/llama-b13394-bin-macos-arm64.tar.gz',
+  },
+};
+
+/** Kept for the catalogue check: which release each pinned URL came from. */
+export const ENGINE_SOURCES = {
+  stt: { repo: 'ggml-org/whisper.cpp', win32: /^whisper-bin-x64\.zip$/ },
   translate: {
     repo: 'ggml-org/llama.cpp',
     win32: /^llama-b\d+-bin-win-cpu-x64\.zip$/,
@@ -89,7 +109,7 @@ export async function ensureFfmpeg({
 }
 
 /** LiveDub release that carries the prebuilt TinyASR command-line engine. */
-export const TINYASR_RELEASE_TAG = 'v1.1.14';
+export const TINYASR_RELEASE_TAG = 'v1.1.15';
 
 /** Download URL of the TinyASR engine for one operating system and CPU. */
 export function tinyAsrEngineUrl(platform = process.platform, arch = process.arch) {
@@ -165,14 +185,6 @@ function run(file, args) {
   });
 }
 
-async function fetchReleases(repo) {
-  const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
-    headers: { 'User-Agent': 'livdub-runtime', Accept: 'application/vnd.github+json' },
-  });
-  if (!response.ok) throw new Error(`github-${response.status} for ${repo}`);
-  return response.json();
-}
-
 async function extractArchive(archive, dir, platform = process.platform) {
   await fs.mkdir(dir, { recursive: true });
   if (platform === 'win32') {
@@ -216,6 +228,37 @@ async function liftSingleFolder(dir) {
   await fs.rm(inner, { recursive: true, force: true });
 }
 
+/** Piper needs its espeak-ng-data folder next to the program. */
+export async function piperDataPresent(programPath, binDir) {
+  const candidates = [];
+  if (programPath) {
+    candidates.push(join(dirname(programPath), 'espeak-ng-data'));
+    candidates.push(join(dirname(dirname(programPath)), 'espeak-ng-data'));
+  }
+  candidates.push(join(binDir, 'tts', 'espeak-ng-data'));
+  candidates.push(join(binDir, 'tts', 'piper', 'espeak-ng-data'));
+  for (const candidate of candidates) {
+    const ok = await fs.stat(candidate).then((stat) => stat.isDirectory()).catch(() => false);
+    if (ok) return true;
+  }
+  return false;
+}
+
+/** The warm server and the one-shot completion program ship with llama-cli. */
+export async function llamaProgramsPresent(programPath, binDir) {
+  const suffix = process.platform === 'win32' ? '.exe' : '';
+  const dirs = [programPath ? dirname(programPath) : null, join(binDir, 'translate')].filter(Boolean);
+  for (const dir of dirs) {
+    const server = await fs.stat(join(dir, `llama-server${suffix}`)).then(() => true).catch(() => false);
+    const completion = await fs
+      .stat(join(dir, `llama-completion${suffix}`))
+      .then(() => true)
+      .catch(() => false);
+    if (server && completion) return true;
+  }
+  return false;
+}
+
 export async function ensureEngines({
   dir,
   platform = process.platform,
@@ -228,13 +271,27 @@ export async function ensureEngines({
   const before = await detectEngines({ binDirs: [binDir] });
   const report = { downloaded: [], present: [], failed: [] };
 
+  // whisper.cpp has no ready Linux/macOS binary, so there the light
+  // TinyASR engine is the speech engine even for a quality plan.
+  const effectiveSttEngine =
+    sttEngine === 'tinyasr' || !ENGINE_URLS.stt[platformKey(platform)]
+      ? 'tinyasr'
+      : sttEngine;
+  // A piper program without its espeak data, or a llama folder without the
+  // server/completion programs, looks installed but fails at dub time.
+  // Such a half install is downloaded again instead of trusted.
+  const piperComplete = before.tts.available && (await piperDataPresent(before.tts.path, binDir));
+  const llamaComplete =
+    before.translate.available && (await llamaProgramsPresent(before.translate.path, binDir));
   const wants = [
     [
       'stt',
-      sttEngine === 'tinyasr' ? before.stt.tinyasrAvailable : before.stt.whisperAvailable,
+      effectiveSttEngine === 'tinyasr'
+        ? before.stt.tinyasrAvailable
+        : before.stt.whisperAvailable,
     ],
-    ['translate', before.translate.available],
-    ['tts', before.tts.available],
+    ['translate', llamaComplete],
+    ['tts', piperComplete],
     ['ffmpeg', before.ffmpeg.available],
   ];
 
@@ -246,7 +303,7 @@ export async function ensureEngines({
     try {
       let url;
       let name;
-      if (stage === 'stt' && sttEngine === 'tinyasr') {
+      if (stage === 'stt' && effectiveSttEngine === 'tinyasr') {
         // The light speech engine ships with the LiveDub release itself, so
         // a weak machine does not download whisper.cpp at all.
         url = tinyAsrEngineUrl(platform, arch);
@@ -274,12 +331,9 @@ export async function ensureEngines({
         report.downloaded.push(stage);
         continue;
       } else {
-        const source = ENGINE_SOURCES[stage];
-        const releases = await fetchReleases(source.repo);
-        const asset = pickReleaseAsset(releases, source, platform);
-        if (!asset) throw new Error(`no-${stage}-build-for-this-os`);
-        url = asset.url;
-        name = asset.name;
+        url = ENGINE_URLS[stage] && ENGINE_URLS[stage][platformKey(platform)];
+        if (!url) throw new Error(`no-${stage}-build-for-this-os`);
+        name = url.split('/').pop();
       }
       const archive = join(binDir, name);
       log(`download ${stage}: ${name}`);

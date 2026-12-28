@@ -100,7 +100,12 @@ async function waitForHealth(port, mode = 'http', timeoutMs = START_TIMEOUT_MS) 
 
 /** Server program for a stage inside <models>/bin, then on PATH. */
 export async function findServerProgram(modelsDir, stage) {
-  const names = stage === 'stt' ? ['whisper-server'] : ['llama-server'];
+  // On Windows the server programs carry .exe; without it the warm engines
+  // never started there and every segment reloaded the model from disk.
+  const names =
+    stage === 'stt'
+      ? ['whisper-server.exe', 'whisper-server']
+      : ['llama-server.exe', 'llama-server'];
   const binDirs = [join(modelsDir, 'bin')];
   for (const dir of binDirs) {
     const found = await findProgram(dir, names);

@@ -811,3 +811,44 @@ test('online segments run together and still come out in video order', async (t)
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('the online pipeline dubs with Gemini using only a key', async () => {
+  const calls = [];
+  const pcmBytes = Buffer.alloc(4800);
+  for (let i = 0; i < pcmBytes.length; i += 2) pcmBytes.writeInt16LE(1000, i);
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url: String(url), body: options.body ? JSON.parse(options.body) : null });
+    if (String(url).includes('/models?key=')) {
+      return new Response(JSON.stringify({ models: [{ name: 'models/gemini-2.5-flash' }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    const body = JSON.parse(options.body);
+    let parts;
+    if (body.generationConfig && body.generationConfig.responseModalities) {
+      parts = [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: pcmBytes.toString('base64') } }];
+    } else if (body.contents[0].parts[0].inlineData) {
+      parts = [{ text: 'Hello world.' }];
+    } else {
+      parts = [{ text: 'سلام دنیا.' }];
+    }
+    return new Response(JSON.stringify({ candidates: [{ content: { parts } }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  const config = { provider: 'gemini', baseUrl: '', apiKey: 'test-key' };
+  assert.deepEqual(missingOnlineParts(config), []);
+  const tested = await testOnlineConnection(config, { fetchImpl });
+  assert.equal(tested.provider, 'gemini');
+  const pipeline = new OnlinePipeline(config, { sourceLang: 'en', targetLang: 'fa', fetchImpl });
+  const result = await pipeline.processSegment(tone(400));
+  assert.equal(result.sourceText, 'Hello world.');
+  assert.equal(result.targetText, 'سلام دنیا.');
+  assert.equal(result.sampleRate, 24000);
+  assert.ok(result.pcm.length > 0);
+  const generateCalls = calls.filter((call) => call.url.includes(':generateContent'));
+  assert.equal(generateCalls.length, 3);
+  assert.ok(generateCalls.every((call) => call.url.includes('generativelanguage.googleapis.com/v1beta/')));
+});

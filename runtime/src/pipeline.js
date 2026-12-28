@@ -17,7 +17,7 @@ import { cancelError, raceCancel, throwIfCancelled } from './cancel.js';
 
 export { encodeWav, decodeWav } from './audio.js';
 
-const CLI_TIMEOUT_MS = 60000;
+const CLI_TIMEOUT_MS = 180000;
 
 /* --------------------------- WAV helpers --------------------------- */
 // The sample maths lives in audio.js, so the warm engines can use it too.
@@ -418,8 +418,33 @@ export class LocalPipeline {
     return text;
   }
 
+  /**
+   * A translation that copies the source line, or answers in the wrong
+   * script, is not a translation: dubbing it would read English aloud with
+   * a Persian voice. Such an answer is retried once with a plainer prompt
+   * and then reported, never dubbed as-is.
+   */
+  #translationLooksWrong(source, translated) {
+    const clean = (value) => String(value || '').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    if (!translated) return true;
+    if (clean(source) && clean(source) === clean(translated)) return true;
+    if (this.targetLang === 'fa' && !/[\u0600-\u06FF]/.test(translated)) return true;
+    if (this.targetLang === 'en' && !/[A-Za-z]/.test(translated)) return true;
+    return false;
+  }
+
   /** llama.cpp: text -> translated text. Warm server first, one-shot after. */
   async translate(text, { signal = null } = {}) {
+    const first = await this.#translateOnce(text, signal);
+    if (!this.#translationLooksWrong(text, first)) return first;
+    const retry = await this.#translateOnce(text, signal, { plain: true });
+    if (!this.#translationLooksWrong(text, retry)) return retry;
+    const error = new Error('translation-not-in-target-language');
+    error.code = 'no-translation';
+    throw error;
+  }
+
+  async #translateOnce(text, signal = null, { plain = false } = {}) {
     throwIfCancelled(signal);
     const model = this.models.translate || {};
     const words = String(text).split(/\s+/).filter(Boolean).length;
@@ -436,11 +461,21 @@ export class LocalPipeline {
       context,
       maxWords,
     });
+    const effectivePrompt = plain
+      ? buildTranslatePrompt({
+          text,
+          sourceLang: this.sourceLang,
+          targetLang: this.targetLang,
+          modelId: model.id || model.name || '',
+          context: [],
+          maxWords: 0,
+        })
+      : prompt;
     const nPredict = Math.max(32, maxWords * 5);
     if (this.warm && this.warm.translator) {
       try {
         const { text: raw, ms } = await raceCancel(
-          this.warm.translator.complete(prompt, {
+          this.warm.translator.complete(effectivePrompt, {
             nPredict,
             stop: ['<|im_end|>', '<end_of_turn>', '\n\n'],
             signal,
@@ -448,7 +483,7 @@ export class LocalPipeline {
           signal,
         );
         throwIfCancelled(signal);
-        const cleanedWarm = cleanLlamaOutput(raw, prompt);
+        const cleanedWarm = cleanLlamaOutput(raw, effectivePrompt);
         if (cleanedWarm) {
           this.paths.translate = 'warm';
           this.lastTranslateMs = ms;
@@ -471,7 +506,7 @@ export class LocalPipeline {
       '-m',
       this.modelFile('translate'),
       '-p',
-      prompt,
+      effectivePrompt,
       '-n',
       '128',
       '--temp',
@@ -482,9 +517,21 @@ export class LocalPipeline {
       String(this.threads),
     ];
     if (program === cli) args.push('-st');
-    const result = await this.#run(program, args, null, signal);
+    // New llama-completion builds start in conversation mode: they wrap the
+    // raw ChatML prompt in the chat template again (the model then copies
+    // the source line) and wait for a second turn. --no-conversation keeps
+    // it a plain one-shot completion. Older builds reject the flag, so a
+    // rejected flag is retried without it.
+    let result;
+    try {
+      result = await this.#run(program, [...args, '--no-conversation'], null, signal);
+    } catch (error) {
+      if ((signal && signal.aborted) || error.code === 'cancelled') throw error;
+      if (!/unknown|invalid|unrecognised|unrecognized/i.test(error.message)) throw error;
+      result = await this.#run(program, args, null, signal);
+    }
     throwIfCancelled(signal);
-    const cleaned = cleanLlamaOutput(result.stdout, prompt);
+    const cleaned = cleanLlamaOutput(result.stdout, effectivePrompt);
     if (!cleaned) {
       const error = new Error('translation-empty');
       error.code = 'no-translation';

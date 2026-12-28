@@ -49,7 +49,7 @@ import {
 } from './pipeline.js';
 
 export const DEFAULT_PORT = 8747;
-export const RUNTIME_VERSION = '1.4.7';
+export const RUNTIME_VERSION = '1.4.8';
 
 export function homeDir() {
   return process.env.LIVDUB_HOME || join(homedir(), '.shm-livdub');
@@ -539,6 +539,7 @@ export async function createRuntimeServer({
         try {
           const saved = await readOnlineConfig(homeDir());
           const config = { ...saved };
+          if (body.provider !== undefined) config.provider = String(body.provider || '').trim();
           if (body.baseUrl !== undefined) config.baseUrl = String(body.baseUrl || '').trim() ? normalizeBaseUrl(body.baseUrl) : '';
           if (typeof body.apiKey === 'string' && body.apiKey.trim()) config.apiKey = body.apiKey.trim();
           const result = await testOnlineConnection(config);
@@ -997,13 +998,14 @@ export async function createRuntimeServer({
       }
 
       if (path === '/v1/translate' && req.method === 'POST') {
+        if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
         const body = await readJson(req);
         const text = String(body.text || '').trim();
         if (!text) {
           json(res, 400, { ok: false, error: 'no-text' });
           return;
         }
-        const state = await readiness();
+        const state = await readiness({ source: body.source || 'auto', target: body.target || 'fa' });
         if (!state.models.translate) {
           json(res, 503, { ok: false, error: 'not-ready', missing: ['translate-model'] });
           return;
@@ -1031,13 +1033,14 @@ export async function createRuntimeServer({
       }
 
       if (path === '/v1/tts' && req.method === 'POST') {
+        if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
         const body = await readJson(req);
         const text = String(body.text || '').trim();
         if (!text) {
           json(res, 400, { ok: false, error: 'no-text' });
           return;
         }
-        const state = await readiness();
+        const state = await readiness({ source: body.source || 'auto', target: body.target || 'fa' });
         if (!state.models.tts) {
           json(res, 503, { ok: false, error: 'not-ready', missing: ['tts-model'] });
           return;

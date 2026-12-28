@@ -546,15 +546,49 @@ function setVideoBusy(busy) {
   $('btn-video-cancel').disabled = !busy;
 }
 
+const GEMINI_PRESET = {
+  baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+  sttModel: 'gemini-2.5-flash',
+  chatModel: 'gemini-2.5-flash',
+  ttsModel: 'gemini-2.5-flash-preview-tts',
+  voice: 'Kore',
+};
+
+/** Gemini needs only a key: fill its address and models automatically. */
+function applyOnlineProvider() {
+  if ($('online-provider').value !== 'gemini') return;
+  if (!$('online-base').value.trim() || /api\.openai\.com/.test($('online-base').value)) {
+    $('online-base').value = GEMINI_PRESET.baseUrl;
+  }
+  if (!$('online-stt').value.trim() || $('online-stt').value.trim() === 'whisper-1') {
+    $('online-stt').value = GEMINI_PRESET.sttModel;
+  }
+  if (!$('online-chat').value.trim() || $('online-chat').value.trim() === 'gpt-4o-mini') {
+    $('online-chat').value = GEMINI_PRESET.chatModel;
+  }
+  if (!$('online-tts').value.trim() || $('online-tts').value.trim() === 'tts-1') {
+    $('online-tts').value = GEMINI_PRESET.ttsModel;
+  }
+  if (!$('online-voice').value.trim() || $('online-voice').value.trim() === 'alloy') {
+    $('online-voice').value = GEMINI_PRESET.voice;
+  }
+}
+
 async function loadVideoInfo() {
   try {
     const info = await api('/v1/video/info');
     const online = info.online || {};
-    $('online-base').value = online.baseUrl || '';
-    $('online-stt').value = online.sttModel || '';
-    $('online-chat').value = online.chatModel || '';
-    $('online-tts').value = online.ttsModel || '';
-    $('online-voice').value = online.voice || 'alloy';
+    $('online-provider').value =
+      online.provider === 'gemini' || /generativelanguage/.test(online.baseUrl || '')
+        ? 'gemini'
+        : 'openai-compatible';
+    applyOnlineProvider();
+    $('online-base').value = online.baseUrl || $('online-base').value;
+    if (online.sttModel) $('online-stt').value = online.sttModel;
+    if (online.chatModel) $('online-chat').value = online.chatModel;
+    if (online.ttsModel) $('online-tts').value = online.ttsModel;
+    if (online.voice && online.voice !== 'alloy') $('online-voice').value = online.voice;
+    applyOnlineProvider();
     $('online-key').placeholder = online.hasKey ? `ذخیره شده (${online.keyHint})` : 'کلید API';
     $('online-state').textContent = online.configured ? 'تنظیمات آنلاین ذخیره شده است.' : 'تنظیمات آنلاین کامل نیست.';
     if (!info.ffmpeg) {
@@ -574,6 +608,7 @@ async function saveOnlineSettings(quiet = false) {
     const data = await api('/v1/video/online', {
       method: 'POST',
       body: JSON.stringify({
+        provider: $('online-provider').value,
         baseUrl: $('online-base').value.trim(),
         apiKey: $('online-key').value.trim(),
         sttModel: $('online-stt').value.trim(),
@@ -600,6 +635,7 @@ async function testOnline() {
     const data = await api('/v1/video/online/test', {
       method: 'POST',
       body: JSON.stringify({
+        provider: $('online-provider').value,
         baseUrl: $('online-base').value.trim(),
         apiKey: $('online-key').value.trim(),
       }),
@@ -801,6 +837,7 @@ $('video-mode').addEventListener('change', () => {
 $('setup-profile').addEventListener('change', refreshSetupPlan);
 $('video-source').addEventListener('change', refreshSetupPlan);
 $('video-target').addEventListener('change', refreshSetupPlan);
+$('online-provider').addEventListener('change', applyOnlineProvider);
 $('btn-online-save').addEventListener('click', () => saveOnlineSettings(false));
 $('btn-online-test').addEventListener('click', testOnline);
 $('btn-video-dub').addEventListener('click', startVideoDub);

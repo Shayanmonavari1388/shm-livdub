@@ -4,6 +4,7 @@ import {
   pickReleaseAsset,
   platformKey,
   ENGINE_SOURCES,
+  ENGINE_URLS,
   PIPER_URLS,
   NEEDED_PROGRAMS,
   voiceIsCompatible,
@@ -91,9 +92,15 @@ test('the platform key has the three supported values', () => {
 test('every engine source and piper build exists for Windows and Linux', () => {
   for (const stage of ['stt', 'translate']) {
     assert.ok(ENGINE_SOURCES[stage].win32, `${stage} has no Windows asset pattern`);
-    assert.ok(ENGINE_SOURCES[stage].linux, `${stage} has no Linux asset pattern`);
     assert.ok(ENGINE_SOURCES[stage].repo.includes('/'), `${stage} repo is not owner/name`);
+    // Pinned direct downloads: no GitHub API call at install time.
+    assert.match(ENGINE_URLS[stage].win32, /^https:\/\/github\.com\/.+\/releases\/download\//);
   }
+  // whisper.cpp publishes ready binaries for Windows only; Linux/macOS use
+  // the bundled TinyASR engine instead of a download that cannot exist.
+  assert.equal(ENGINE_URLS.stt.linux, undefined);
+  assert.match(ENGINE_URLS.translate.linux, /llama-b\d+-bin-ubuntu-x64\.tar\.gz$/);
+  assert.match(ENGINE_URLS.translate.darwin, /llama-b\d+-bin-macos-arm64\.tar\.gz$/);
   for (const platform of ['win32', 'linux', 'darwin']) {
     assert.match(PIPER_URLS[platform], /^https:\/\/github\.com\/rhasspy\/piper\/releases\//);
   }
@@ -192,7 +199,7 @@ test('prerequisites-only install never downloads a model', async () => {
     };
     const result = await installPrerequisites({ dir, hardware: WEAK, download });
     assert.equal(result.prerequisitesOnly, true);
-    assert.ok(urls.every((url) => !/huggingface|qwen|whisper.*\.bin|ggml[^/]*\.bin/i.test(url)), `model URL downloaded: ${urls}`);
+    assert.ok(urls.every((url) => !/huggingface|qwen|ggml-[a-z0-9-]+\.bin/i.test(url)), `model URL downloaded: ${urls}`);
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }

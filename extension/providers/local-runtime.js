@@ -17,6 +17,7 @@ import { resolveEnginePlan } from '../core/engine.js';
 import {
   RuntimeOfflineError,
   base64ToPcm,
+  pairRuntimeAuto,
   pcmToBase64,
   runtimeRequest,
 } from '../core/runtime-client.js';
@@ -83,7 +84,7 @@ export class LocalRuntimeSession extends CascadeProviderSession {
           method: 'POST',
           raw: true,
           body: pcmToBase64(int16),
-          timeoutMs: 60000,
+          timeoutMs: 180000,
         },
       );
       if (!answer.ok) throw this.#fail(answer.error || 'local-stt-failed');
@@ -102,7 +103,7 @@ export class LocalRuntimeSession extends CascadeProviderSession {
           source: this.settings.session.sourceLang || 'auto',
           target: this.settings.session.targetLang || 'fa',
         },
-        timeoutMs: 60000,
+        timeoutMs: 180000,
       });
       if (!answer.ok) throw this.#fail(answer.error || 'local-translate-failed');
       return String(answer.text || '').trim();
@@ -132,7 +133,7 @@ export class LocalRuntimeSession extends CascadeProviderSession {
       const answer = await runtimeRequest(this.settings, '/v1/tts', {
         method: 'POST',
         body: { text, target: this.settings.session.targetLang || 'fa' },
-        timeoutMs: 60000,
+        timeoutMs: 180000,
       });
       if (!answer.ok) throw this.#fail(answer.error || 'local-tts-failed');
       const pcm = base64ToPcm(answer.pcmBase64 || '');
@@ -211,7 +212,19 @@ export class LocalRuntimeSession extends CascadeProviderSession {
 
   async #status() {
     try {
-      const answer = await runtimeRequest(this.settings, '/v1/status', { timeoutMs: 5000 });
+      let answer = await runtimeRequest(this.settings, '/v1/status', { timeoutMs: 5000 });
+      if (answer && answer.ok === false && /unauthorised/i.test(String(answer.error))) {
+        // A stale token (runtime reinstalled, new home folder) must not lock
+        // offline mode out: pair again automatically and retry once.
+        const paired = await pairRuntimeAuto(this.settings).catch(() => null);
+        if (paired && paired.ok && paired.token) {
+          this.settings = {
+            ...this.settings,
+            engine: { ...this.settings.engine, runtimeToken: paired.token },
+          };
+          answer = await runtimeRequest(this.settings, '/v1/status', { timeoutMs: 5000 });
+        }
+      }
       if (answer && answer.ok === false && /unauthorised/i.test(String(answer.error))) {
         const error = new Error('runtime-not-paired');
         error.kind = FAILURE.CONFIG;

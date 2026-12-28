@@ -18,7 +18,7 @@ import { normalizePersian, cleanLlamaOutput } from './pipeline.js';
 import { convertToWav } from './video.js';
 import { cancelError, combineSignals, throwIfCancelled } from './cancel.js';
 
-const TEXT_FIELDS = ['sttModel', 'chatModel', 'ttsModel', 'voice'];
+const TEXT_FIELDS = ['provider', 'sttModel', 'chatModel', 'ttsModel', 'voice'];
 const REQUIRED_FIELDS = ['baseUrl', 'apiKey', 'sttModel', 'chatModel', 'ttsModel'];
 
 function onlineConfigPath(home) {
@@ -43,7 +43,7 @@ export function normalizeBaseUrl(value) {
 }
 
 export async function readOnlineConfig(home) {
-  const empty = { baseUrl: '', apiKey: '', sttModel: '', chatModel: '', ttsModel: '', voice: 'alloy' };
+  const empty = { provider: '', baseUrl: '', apiKey: '', sttModel: '', chatModel: '', ttsModel: '', voice: 'alloy' };
   try {
     const raw = JSON.parse(await fs.readFile(onlineConfigPath(home), 'utf8'));
     const config = { ...empty };
@@ -82,13 +82,15 @@ export async function writeOnlineConfig(home, patch = {}) {
 
 /** Missing settings; `fields` narrows the check for a partial operation. */
 export function missingOnlineParts(config, fields = REQUIRED_FIELDS) {
-  return fields.filter((field) => !config || !config[field]);
+  const effective = withGeminiDefaults(config || {});
+  return fields.filter((field) => !effective[field]);
 }
 
 /** Safe form of the config for the panel: the key is masked, never sent in full. */
 export function onlineSummary(config) {
   const key = (config && config.apiKey) || '';
   return {
+    provider: (config && config.provider) || '',
     baseUrl: (config && config.baseUrl) || '',
     sttModel: (config && config.sttModel) || '',
     chatModel: (config && config.chatModel) || '',
@@ -100,6 +102,41 @@ export function onlineSummary(config) {
   };
 }
 
+
+export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
+export const GEMINI_DEFAULTS = {
+  sttModel: 'gemini-2.5-flash',
+  chatModel: 'gemini-2.5-flash',
+  ttsModel: 'gemini-2.5-flash-preview-tts',
+  voice: 'Kore',
+};
+
+/**
+ * Gemini is a first-class online provider, not an OpenAI-compatible one:
+ * its OpenAI-compatible endpoint has no audio transcription or speech
+ * endpoints, so pointing the generic pipeline at it could never dub.
+ * Detection is by the saved provider or by the Google address itself.
+ */
+export function isGeminiConfig(config) {
+  if (!config) return false;
+  if (String(config.provider || '').toLowerCase() === 'gemini') return true;
+  return /generativelanguage\.googleapis\.com/i.test(String(config.baseUrl || ''));
+}
+
+/** Fill Gemini defaults so only the key is required from the user. */
+export function withGeminiDefaults(config) {
+  if (!isGeminiConfig(config)) return config;
+  return {
+    ...config,
+    provider: 'gemini',
+    baseUrl: config.baseUrl || GEMINI_BASE_URL,
+    sttModel: config.sttModel || GEMINI_DEFAULTS.sttModel,
+    chatModel: config.chatModel || GEMINI_DEFAULTS.chatModel,
+    ttsModel: config.ttsModel || GEMINI_DEFAULTS.ttsModel,
+    voice: !config.voice || config.voice === 'alloy' ? GEMINI_DEFAULTS.voice : config.voice,
+  };
+}
+
 /** Inspect the service model list to prove the address and the key work. */
 export async function testOnlineConnection(config, { fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {}) {
   const missing = missingOnlineParts(config, ['baseUrl', 'apiKey']);
@@ -108,6 +145,27 @@ export async function testOnlineConnection(config, { fetchImpl = globalThis.fetc
     error.code = 'online-config-missing';
     error.missing = missing;
     throw error;
+  }
+  if (isGeminiConfig(config)) {
+    const base = geminiBase(config);
+    const response = await fetchImpl(`${base}/models?key=${encodeURIComponent(config.apiKey)}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      const error = new Error(`online-test-failed:${response.status}${text ? ` ${text.slice(0, 160)}` : ''}`);
+      error.code = 'online-test-failed';
+      error.status = response.status;
+      throw error;
+    }
+    const data = await response.json().catch(() => null);
+    const list = data && Array.isArray(data.models) ? data.models : null;
+    if (!list) {
+      const error = new Error('online-test-failed:unexpected-response');
+      error.code = 'online-test-failed';
+      throw error;
+    }
+    return { ok: true, models: list.length, provider: 'gemini' };
   }
   const response = await fetchImpl(`${config.baseUrl}/models`, {
     headers: { authorization: `Bearer ${config.apiKey}` },
@@ -162,9 +220,18 @@ async function decodeSpeechAudio(buffer, { ffmpegPath = null, sampleRate = 22050
   }
 }
 
+/** Gemini REST base: the saved address trimmed to the v1beta root. */
+export function geminiBase(config) {
+  const raw = String((config && config.baseUrl) || '').replace(/\/+$/, '');
+  if (/generativelanguage\.googleapis\.com/i.test(raw)) {
+    return raw.replace(/\/openai$/i, '').replace(/\/(v1beta|v1)$/i, '') + '/v1beta';
+  }
+  return GEMINI_BASE_URL;
+}
+
 export class OnlinePipeline {
   constructor(config, { sourceLang = 'auto', targetLang = 'fa', timeoutMs = 180000, fetchImpl = globalThis.fetch, ffmpegPath = null } = {}) {
-    this.config = config;
+    this.config = withGeminiDefaults(config);
     this.sourceLang = sourceLang;
     this.targetLang = targetLang;
     this.timeoutMs = timeoutMs;
@@ -176,6 +243,33 @@ export class OnlinePipeline {
 
   #headers(extra = {}) {
     return { authorization: `Bearer ${this.config.apiKey}`, ...extra };
+  }
+
+  get gemini() {
+    return isGeminiConfig(this.config);
+  }
+
+  /** One Gemini generateContent call; returns the parsed response. */
+  async #geminiGenerate(model, body, signal, step) {
+    const base = geminiBase(this.config);
+    const response = await this.#post(
+      `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(this.config.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      signal,
+    );
+    if (!response.ok) throw await this.#fail(response, step);
+    return response.json().catch(() => ({}));
+  }
+
+  #geminiText(data) {
+    const parts =
+      (data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+        data.candidates[0].content.parts) || [];
+    return parts.map((part) => (typeof part.text === 'string' ? part.text : '')).join('').trim();
   }
 
   async #fail(response, step) {
@@ -199,6 +293,33 @@ export class OnlinePipeline {
 
   async transcribe(int16, { signal = null } = {}) {
     throwIfCancelled(signal);
+    if (this.gemini) {
+      const wav = encodeWav(int16, 16000);
+      const data = await this.#geminiGenerate(
+        this.config.sttModel,
+        {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } },
+                { text: 'Write the speech in this audio as plain text. No notes, no translation.' },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0 },
+        },
+        signal,
+        'stt',
+      );
+      const text = this.#geminiText(data);
+      if (!text) {
+        const error = new Error('speech-not-recognised');
+        error.code = 'no-speech';
+        throw error;
+      }
+      return text;
+    }
     const wav = encodeWav(int16, 16000);
     const form = new FormData();
     form.append('file', new Blob([wav], { type: 'audio/wav' }), 'audio.wav');
@@ -252,6 +373,25 @@ export class OnlinePipeline {
       { role: 'system', content: this.translatePrompt(maxWords) },
       { role: 'user', content: text },
     ];
+    if (this.gemini) {
+      const data = await this.#geminiGenerate(
+        this.config.chatModel,
+        {
+          systemInstruction: { parts: [{ text: this.translatePrompt(maxWords) }] },
+          contents: [{ role: 'user', parts: [{ text }] }],
+          generationConfig: { temperature: 0 },
+        },
+        signal,
+        'translate',
+      );
+      const cleanedGemini = cleanLlamaOutput(this.#geminiText(data), '');
+      if (!cleanedGemini) {
+        const error = new Error('translation-empty');
+        error.code = 'no-translation';
+        throw error;
+      }
+      return cleanedGemini;
+    }
     const response = await this.#post(
       `${this.config.baseUrl}/chat/completions`,
       {
@@ -281,6 +421,39 @@ export class OnlinePipeline {
 
   async speak(text, { signal = null } = {}) {
     throwIfCancelled(signal);
+    if (this.gemini) {
+      const data = await this.#geminiGenerate(
+        this.config.ttsModel,
+        {
+          contents: [{ role: 'user', parts: [{ text }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: this.config.voice || 'Kore' } },
+            },
+          },
+        },
+        signal,
+        'tts',
+      );
+      const parts =
+        (data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+          data.candidates[0].content.parts) || [];
+      for (const part of parts) {
+        const inline = part.inlineData || part.inline_data;
+        if (inline && inline.data) {
+          const mime = inline.mimeType || inline.mime_type || 'audio/pcm;rate=24000';
+          const rateMatch = /rate=(\d+)/.exec(mime);
+          const bytes = Buffer.from(inline.data, 'base64');
+          const pcm = new Int16Array(Math.floor(bytes.length / 2));
+          for (let i = 0; i < pcm.length; i += 1) pcm[i] = bytes.readInt16LE(i * 2);
+          if (pcm.length) return { pcm, sampleRate: rateMatch ? Number(rateMatch[1]) : 24000 };
+        }
+      }
+      const error = new Error('tts-empty');
+      error.code = 'tts-failed';
+      throw error;
+    }
     const response = await this.#post(
       `${this.config.baseUrl}/audio/speech`,
       {

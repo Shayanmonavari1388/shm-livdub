@@ -175,7 +175,18 @@ async function resolveActiveTab(tabId) {
 }
 
 async function startSession({ tabId } = {}) {
-  const settings = await loadSettings();
+  let settings = await loadSettings();
+  // Offline mode must work without a manual pairing step: when the plan
+  // uses the local runtime and no token is saved yet, pair automatically
+  // (the runtime only answers extension pages on this machine).
+  if (resolveEnginePlan(settings).usesLocal && !settings.engine.runtimeToken) {
+    const answer = await pairRuntimeAuto(settings).catch(() => null);
+    if (answer && answer.ok && answer.token) {
+      settings = await saveSettings(
+        patchSettings(settings, { engine: { runtimeToken: answer.token } }),
+      );
+    }
+  }
   const runtime = await getRuntime(true);
   if (runtime.state === SESSION_STATE.LIVE || runtime.state === SESSION_STATE.CONNECTING) {
     // A stored "connecting" state with no offscreen document is stale: the

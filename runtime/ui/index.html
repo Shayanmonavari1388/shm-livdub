@@ -63,7 +63,7 @@
           <label for="video-mode">روش دوبله</label>
           <select id="video-mode">
             <option value="offline">آفلاین — مدل‌های محلی روی این کامپیوتر</option>
-            <option value="online">آنلاین — سرویس سازگار OpenAI</option>
+            <option value="online">آنلاین — Gemini یا سرویس سازگار OpenAI</option>
           </select>
           <label for="video-source">زبان ویدیو (مبدأ)</label>
           <select id="video-source">
@@ -107,10 +107,16 @@
 
         <form id="video-online-box" class="panel-inner hidden" autocomplete="off">
           <p class="muted">
-            نشانی پایه مثل <code dir="ltr">https://api.openai.com/v1</code>، کلید، و نام مدل‌های گفتار، ترجمه و صدا.
+            برای Gemini کافی است سرویس را Gemini انتخاب کنید و فقط کلید را وارد کنید؛ مدل‌ها خودکار پر می‌شوند.
+            برای سرویس سازگار OpenAI نشانی پایه مثل <code dir="ltr">https://api.openai.com/v1</code> و نام مدل‌ها را وارد کنید.
             کلید فقط در همین کامپیوتر ذخیره می‌شود.
           </p>
           <div class="video-grid">
+            <label for="online-provider">سرویس آنلاین</label>
+            <select id="online-provider">
+              <option value="gemini">Gemini (گوگل)</option>
+              <option value="openai-compatible">سازگار OpenAI</option>
+            </select>
             <label for="online-base">نشانی پایه</label>
             <input id="online-base" type="text" dir="ltr" placeholder="https://api.openai.com/v1" />
             <label for="online-key">کلید API</label>

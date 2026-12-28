@@ -4,10 +4,10 @@
 
 Get the latest release: https://github.com/Shayanmonavari1388/shm-livdub/releases/latest
 
-- **Windows:** `ShM-LiveDub-Setup-*.exe` installer, or portable `shm-livdub-1.1.14-windows-x64.zip` — unzip and double-click `ShM-LiveDub.exe`.
-- **macOS (Intel, also runs on Apple Silicon via Rosetta):** `shm-livdub-1.1.14-macos-x64.zip` — unzip, drag `ShM-LiveDub.app` to Applications or your Desktop, and double-click it (first time: right-click → Open).
-- **Linux:** `shm-livdub-local-runtime_*_amd64.deb`, or `shm-livdub-1.1.14-linux-x64.tar.gz` — extract, run `./install.sh` once, then click the Sh.M LiveDub desktop shortcut.
-- **Chrome extension:** `shm-livdub-ai-1.1.14.zip` — unzip, open `chrome://extensions`, enable Developer mode, Load unpacked, select the `extension` folder.
+- **Windows:** `ShM-LiveDub-Setup-*.exe` installer, or portable `shm-livdub-1.1.15-windows-x64.zip` — unzip and double-click `ShM-LiveDub.exe`.
+- **macOS (Intel, also runs on Apple Silicon via Rosetta):** `shm-livdub-1.1.15-macos-x64.zip` — unzip, drag `ShM-LiveDub.app` to Applications or your Desktop, and double-click it (first time: right-click → Open).
+- **Linux:** `shm-livdub-local-runtime_*_amd64.deb`, or `shm-livdub-1.1.15-linux-x64.tar.gz` — extract, run `./install.sh` once, then click the Sh.M LiveDub desktop shortcut.
+- **Chrome extension:** `shm-livdub-ai-1.1.15.zip` — unzip, open `chrome://extensions`, enable Developer mode, Load unpacked, select the `extension` folder.
 - **Android:** APK in the release assets (Android 10+).
 
 Node.js and ffmpeg are bundled in every desktop package; the Windows Setup creates a desktop shortcut with the app icon, macOS is a real ShM-LiveDub.app, and Linux installs a menu entry and desktop shortcut. If ffmpeg is missing from an older install, video dubbing downloads it automatically. After starting the engine, the control panel opens at http://127.0.0.1:8747/ui — add your own API key in the extension panel or choose the local engine.
@@ -18,10 +18,10 @@ Node.js and ffmpeg are bundled in every desktop package; the Windows Setup creat
 
 آخرین نسخه: https://github.com/Shayanmonavari1388/shm-livdub/releases/latest
 
-- **ویندوز:** نصب‌کننده `ShM-LiveDub-Setup-*.exe` یا بسته قابل‌حمل `shm-livdub-1.1.14-windows-x64.zip` — باز کنید و روی `ShM-LiveDub.exe` دوبار کلیک کنید.
-- **مک (اینتل، روی Apple Silicon هم با Rosetta اجرا می‌شود):** فایل `shm-livdub-1.1.14-macos-x64.zip` — باز کنید، `ShM-LiveDub.app` را به Applications یا دسکتاپ بکشید و دوبار کلیک کنید (بار اول: راست‌کلیک و Open).
-- **لینوکس:** فایل `shm-livdub-local-runtime_*_amd64.deb` یا `shm-livdub-1.1.14-linux-x64.tar.gz` — باز کنید، یک بار `./install.sh` را اجرا کنید و بعد روی میان‌بر دسکتاپ Sh.M LiveDub کلیک کنید.
-- **افزونه کروم:** فایل `shm-livdub-ai-1.1.14.zip` — باز کنید، در `chrome://extensions` حالت Developer mode را روشن کنید، Load unpacked را بزنید و پوشه `extension` را انتخاب کنید.
+- **ویندوز:** نصب‌کننده `ShM-LiveDub-Setup-*.exe` یا بسته قابل‌حمل `shm-livdub-1.1.15-windows-x64.zip` — باز کنید و روی `ShM-LiveDub.exe` دوبار کلیک کنید.
+- **مک (اینتل، روی Apple Silicon هم با Rosetta اجرا می‌شود):** فایل `shm-livdub-1.1.15-macos-x64.zip` — باز کنید، `ShM-LiveDub.app` را به Applications یا دسکتاپ بکشید و دوبار کلیک کنید (بار اول: راست‌کلیک و Open).
+- **لینوکس:** فایل `shm-livdub-local-runtime_*_amd64.deb` یا `shm-livdub-1.1.15-linux-x64.tar.gz` — باز کنید، یک بار `./install.sh` را اجرا کنید و بعد روی میان‌بر دسکتاپ Sh.M LiveDub کلیک کنید.
+- **افزونه کروم:** فایل `shm-livdub-ai-1.1.15.zip` — باز کنید، در `chrome://extensions` حالت Developer mode را روشن کنید، Load unpacked را بزنید و پوشه `extension` را انتخاب کنید.
 - **اندروید:** فایل APK در دارایی‌های ریلیز (اندروید ۱۰ به بالا).
 
 Node.js داخل همه بسته‌های دسکتاپ همراه است. بعد از اجرای موتور، پنل کنترل در http://127.0.0.1:8747/ui باز می‌شود؛ در پنل افزونه کلید API خودتان را وارد کنید یا موتور محلی را انتخاب کنید.
