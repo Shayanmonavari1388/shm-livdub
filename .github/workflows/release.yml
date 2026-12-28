@@ -142,7 +142,7 @@ jobs:
           cargo build --release --features c-api --manifest-path tinyasr-upstream\Cargo.toml
           if not exist runtime\native-bin mkdir runtime\native-bin
           if not exist dist mkdir dist
-          cl /nologo /O2 runtime\native\tinyasr-cli.c /I tinyasr-upstream\include tinyasr-upstream\target\release\tinyasr.lib ws2_32.lib userenv.lib bcrypt.lib ntdll.lib /Fe:runtime\native-bin\tinyasr-cli.exe
+          cl /nologo /O2 runtime\native\tinyasr-cli.c /I tinyasr-upstream\include tinyasr-upstream\target\release\tinyasr.lib ws2_32.lib userenv.lib bcrypt.lib ntdll.lib  synchronization.libsynchronization.lib synchronization.lib synchronization.lib synchronization.lib synchronization.lib /Fe:runtime\native-bin\tinyasr-cli.exe
           runtime\native-bin\tinyasr-cli.exe --version
           copy /y runtime\native-bin\tinyasr-cli.exe dist\tinyasr-cli-win32-x64.exe
       - name: Install Inno Setup 6
