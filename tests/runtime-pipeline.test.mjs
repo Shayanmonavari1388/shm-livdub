@@ -14,7 +14,9 @@ import {
   readInstalled,
   writeInstalled,
   modelPath,
+  tinyAsrLanguage,
 } from '../runtime/src/pipeline.js';
+import { getModel } from '../runtime/src/registry.js';
 
 test('WAV encode and decode keep the samples and the rate', () => {
   const pcm = new Int16Array(16000);
@@ -191,4 +193,56 @@ test('the pipeline reports the real memory of its warm engines', () => {
 
   const partial = new LocalPipeline({ ...base, warm: { transcriber: { memoryMb: 100 } } });
   assert.deepEqual(partial.warmMemoryMb(), { sttMb: 100, translateMb: null, totalMb: 100 });
+});
+
+
+test('TinyASR language follows the source, with English/Persian automatic defaults', () => {
+  const model = getModel('tinyasr-en-fa');
+  assert.equal(tinyAsrLanguage(model, 'fa', 'en'), 'fa');
+  assert.equal(tinyAsrLanguage(model, 'en', 'fa'), 'en');
+  assert.equal(tinyAsrLanguage(model, 'auto', 'fa'), 'en');
+  assert.equal(tinyAsrLanguage(model, 'auto', 'en'), 'fa');
+});
+
+test('the pipeline runs the TinyASR engine for the light model', async (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the engine stub needs a POSIX shell');
+    return;
+  }
+  const dir = await fs.mkdtemp(join(tmpdir(), 'livdub-tinyasr-'));
+  try {
+    const cli = join(dir, 'tinyasr-cli');
+    const argsFile = join(dir, 'args.txt');
+    await fs.writeFile(
+      cli,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsFile}'\nprintf '%s\\n' '{"text":"سلام دنیا","language":"fa"}'\n`,
+      { mode: 0o755 },
+    );
+    const modelsDir = join(dir, 'models');
+    await fs.mkdir(join(modelsDir, 'tinyasr-en-fa'), { recursive: true });
+    await fs.writeFile(join(modelsDir, 'tinyasr-en-fa', 'en-fa.tzf'), 'model');
+    await fs.writeFile(join(modelsDir, 'tinyasr-en-fa', 'silero_vad.onnx'), 'vad');
+    const pipeline = new LocalPipeline({
+      engines: { stt: { available: true, tinyasrAvailable: true, tinyasrPath: cli } },
+      models: { stt: getModel('tinyasr-en-fa') },
+      modelsDir,
+      sourceLang: 'fa',
+      targetLang: 'en',
+    });
+    assert.equal(await pipeline.transcribe(new Int16Array(16000)), 'سلام دنیا');
+    assert.equal(pipeline.paths.stt, 'tinyasr');
+    const args = await fs.readFile(argsFile, 'utf8');
+    assert.match(args, /en-fa\.tzf/);
+    assert.match(args, /silero_vad\.onnx/);
+    assert.match(args, /--language\nfa/);
+    const probe = await probePipeline({
+      engines: { stt: { available: true, tinyasrAvailable: true, tinyasrPath: cli } },
+      models: { stt: getModel('tinyasr-en-fa') },
+      modelsDir,
+    });
+    assert.equal(probe.missing.includes('stt-file'), false);
+    assert.equal(probe.missing.includes('stt-engine'), false);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
 });

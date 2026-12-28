@@ -1,7 +1,7 @@
 /**
  * Local dubbing pipeline: PCM in -> text -> translation -> speech PCM out.
  *
- * Every step calls a real local program (whisper.cpp, llama.cpp, piper).
+ * Every step calls a real local program (TinyASR or whisper.cpp, llama.cpp, piper).
  * When a program or a model file is missing the pipeline fails with a clear
  * error code, so the extension can show the truth instead of silence.
  */
@@ -72,7 +72,29 @@ export async function writeInstalled(modelsDir, data) {
 
 export function modelPath(modelsDir, model) {
   const layout = modelsDirLayout(modelsDir);
-  return model && model.file ? join(layout.fileDir(model.id), model.file) : null;
+  const file = model && (model.runtimeFile || model.file);
+  return file ? join(layout.fileDir(model.id), file) : null;
+}
+
+/** Extra runtime files a model needs next to its main file, e.g. TinyASR VAD. */
+export function modelExtraPaths(modelsDir, model) {
+  if (!model || !Array.isArray(model.extraFiles)) return [];
+  return model.extraFiles.map((extra) =>
+    join(modelsDir, model.id, extra.runtimeFile || extra.file),
+  );
+}
+
+/**
+ * TinyASR language packs recognise one named language at a time. With
+ * automatic source detection, English is the source for a Persian dub and
+ * Persian is the source for an English dub.
+ */
+export function tinyAsrLanguage(model, sourceLang = 'auto', targetLang = 'fa') {
+  const languages = (model && model.languages) || [];
+  if (sourceLang && sourceLang !== 'auto') return sourceLang;
+  if (targetLang === 'fa' && languages.includes('en')) return 'en';
+  if (targetLang === 'en' && languages.includes('fa')) return 'fa';
+  return languages[0] || 'en';
 }
 
 /**
@@ -189,7 +211,24 @@ export class LocalPipeline {
     for (const stage of ['stt', 'translate', 'tts']) {
       const engine = this.engines[stage];
       const model = this.models[stage];
-      if (!engine || !engine.available) missing.push(`${stage}-engine`);
+      let engineAvailable = Boolean(engine && engine.available);
+      if (stage === 'stt' && model && model.engine === 'tinyasr') {
+        engineAvailable = Boolean(
+          (engine && (engine.tinyasrAvailable || engine.tinyasrPath)) ||
+            (this.engines.tinyasr && this.engines.tinyasr.available),
+        );
+      } else if (stage === 'stt' && model) {
+        // A TinyASR-only install cannot run a Whisper model, and the reverse
+        // is true too. Fake/legacy engine reports without the split fields
+        // keep their old meaning.
+        engineAvailable = Boolean(
+          engine &&
+            (engine.whisperAvailable !== undefined
+              ? engine.whisperAvailable
+              : engine.available),
+        );
+      }
+      if (!engineAvailable) missing.push(`${stage}-engine`);
       if (!model) missing.push(`${stage}-model`);
     }
     return missing;
@@ -217,9 +256,13 @@ export class LocalPipeline {
     return join(dir, `audio${suffix}`);
   }
 
-  /** whisper: wav -> text. Warm server first, one-shot whisper-cli after. */
+  /** Speech to text: TinyASR one-shot, or whisper warm server / CLI. */
   async transcribe(int16, { signal = null } = {}) {
     throwIfCancelled(signal);
+    const sttModel = this.models.stt || {};
+    if (sttModel.engine === 'tinyasr') {
+      return this.#transcribeTinyAsr(int16, signal);
+    }
     if (this.warm && this.warm.transcriber) {
       try {
         const { text, ms } = await raceCancel(
@@ -288,6 +331,59 @@ export class LocalPipeline {
       error.code = 'no-speech';
       throw error;
     }
+    this.lastText = text;
+    return text;
+  }
+
+  /** Telegram TinyASR: wav -> text through the bundled tinyasr-cli. */
+  async #transcribeTinyAsr(int16, signal = null) {
+    throwIfCancelled(signal);
+    const program =
+      (this.engines.stt && this.engines.stt.tinyasrPath) ||
+      (this.engines.tinyasr && this.engines.tinyasr.path);
+    if (!program) {
+      const error = new Error('local-runtime-not-ready: stt-engine');
+      error.code = 'not-ready';
+      error.missing = ['stt-engine'];
+      throw error;
+    }
+    const modelFile = this.modelFile('stt');
+    const vadFile = join(dirname(modelFile), 'silero_vad.onnx');
+    const language = tinyAsrLanguage(this.models.stt, this.sourceLang, this.targetLang);
+    const wavPath = await this.#tempFile('.wav');
+    let text = '';
+    try {
+      await fs.writeFile(wavPath, encodeWav(int16, 16000));
+      const result = await this.#run(
+        program,
+        [
+          '--model', modelFile,
+          '--vad', vadFile,
+          '--language', language,
+          '--threads', String(this.threads),
+          '--beam', '4',
+          wavPath,
+        ],
+        null,
+        signal,
+      );
+      throwIfCancelled(signal);
+      const raw = String(result.stdout || '').trim();
+      try {
+        const parsed = JSON.parse(raw);
+        text = String(parsed.text || '').trim();
+      } catch {
+        text = raw;
+      }
+    } finally {
+      await fs.rm(wavPath, { force: true }).catch(() => {});
+    }
+    if (!text) {
+      const error = new Error('speech-not-recognised');
+      error.code = 'no-speech';
+      throw error;
+    }
+    this.paths.stt = 'tinyasr';
     this.lastText = text;
     return text;
   }
@@ -549,10 +645,15 @@ export async function probePipeline({ engines, models, modelsDir }) {
     const model = models[stage];
     const path = modelPath(modelsDir, model);
     if (!model || !path) continue;
-    const exists = await fs
-      .stat(path)
-      .then((stat) => stat.size > 0)
-      .catch(() => false);
+    const paths = [path, ...modelExtraPaths(modelsDir, model)];
+    let exists = true;
+    for (const filePath of paths) {
+      const ok = await fs
+        .stat(filePath)
+        .then((stat) => stat.size > 0)
+        .catch(() => false);
+      if (!ok) exists = false;
+    }
     if (exists) present.push(stage);
     else missing.push(`${stage}-file`);
   }

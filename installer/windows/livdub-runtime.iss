@@ -3,7 +3,7 @@
 ; It downloads Node.js, copies the runtime into staging\ and passes AppVersion.
 
 #ifndef AppVersion
-  #define AppVersion "1.4.4"
+  #define AppVersion "1.4.5"
 #endif
 
 #define AppName "Sh.M LiveDub"

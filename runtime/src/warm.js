@@ -39,9 +39,10 @@ export function freePort() {
 
 /** Full path of an installed model. Registry entries carry only the name. */
 export function modelFilePath(modelsDir, model) {
-  if (!model || !model.file) return null;
-  if (isAbsolute(model.file)) return model.file;
-  return join(modelsDir, model.id || '', model.file);
+  const file = model && (model.runtimeFile || model.file);
+  if (!file) return null;
+  if (isAbsolute(file)) return file;
+  return join(modelsDir, model.id || '', file);
 }
 
 function engineEnv(program) {
@@ -432,7 +433,7 @@ export class WarmPool {
         this.log(`warm translate unavailable: ${error.message}`);
       }
     }
-    if (stages.includes('stt') && models.stt && models.stt.file && !this.transcriber) {
+    if (stages.includes('stt') && models.stt && models.stt.file && models.stt.engine !== 'tinyasr' && !this.transcriber) {
       try {
         const program = await this.#program('stt');
         const file = modelFilePath(this.modelsDir, models.stt);

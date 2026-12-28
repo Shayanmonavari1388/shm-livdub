@@ -194,14 +194,31 @@ export function scoreModel(model, hardware, profileName = 'balanced', context = 
   if (!placed.ok) return -1;
 
   const quality = (model.faQuality || 0) / 5;
+  // Speech recognition hears the source language. A small language pack such
+  // as Telegram TinyASR en-fa must never be chosen for another source, even
+  // when the dubbing target is Persian.
+  if (
+    model.stage === 'stt' &&
+    context.sourceLang &&
+    context.sourceLang !== 'auto' &&
+    !supportsLanguage(model, context.sourceLang)
+  ) {
+    return -1;
+  }
   const languageBonus =
-    context.targetLang && supportsLanguage(model, context.targetLang)
-      ? 1
-      : context.sourceLang && context.sourceLang !== 'auto' && supportsLanguage(model, context.sourceLang)
-        ? 0.7
-        : context.targetLang || context.sourceLang
-          ? 0
-          : 1;
+    model.stage === 'stt'
+      ? context.sourceLang && context.sourceLang !== 'auto'
+        ? 1
+        : model.languages.includes('multi')
+          ? 1
+          : 0.9
+      : context.targetLang && supportsLanguage(model, context.targetLang)
+        ? 1
+        : context.sourceLang && context.sourceLang !== 'auto' && supportsLanguage(model, context.sourceLang)
+          ? 0.7
+          : context.targetLang || context.sourceLang
+            ? 0
+            : 1;
   const faNeed = Boolean(context.targetLang === 'fa' || context.sourceLang === 'fa' || context.needFa);
   const sizeScore = 1 - Math.min(1, model.downloadMb / 8000);
 
@@ -209,11 +226,14 @@ export function scoreModel(model, hardware, profileName = 'balanced', context = 
   const faScore = faNeed ? (model.faQuality || 0) / 5 : languageBonus;
   const speed = speedScore(model, hardware, placed.place);
 
+  const lightBonus =
+    profileName === 'performance' && model.engine === 'tinyasr' ? 0.25 : 0;
   return (
     qualityScore * weights.quality +
     faScore * weights.fa +
     speed * weights.speed +
-    sizeScore * weights.size
+    sizeScore * weights.size +
+    lightBonus
   );
 }
 
@@ -260,7 +280,11 @@ export function pickInstalledModel(installed, stage, hardware = null, context = 
       const model = registered || { id, ...value };
       const known = Boolean(registered);
       const fits = known && hardware ? fit(model, hardware).ok : true;
-      const supported = !known || !targetLang || supportsLanguage(model, targetLang);
+      const supported =
+        !known ||
+        (stage === 'stt'
+          ? sourceLang === 'auto' || supportsLanguage(model, sourceLang)
+          : !targetLang || supportsLanguage(model, targetLang));
       return {
         id,
         order,
@@ -278,7 +302,20 @@ export function pickInstalledModel(installed, stage, hardware = null, context = 
   if (!rows.length) return null;
   const fitting = rows.filter((row) => row.fits);
   if (fitting.length) {
-    fitting.sort(
+    const supported = fitting.filter((row) => row.supported);
+    const pool = supported.length ? supported : fitting;
+    if (context.profile === 'performance') {
+      // The light profile means the light model, even when a larger Whisper
+      // model from an earlier install is still on disk.
+      pool.sort(
+        (a, b) =>
+          (a.model.downloadMb || 0) - (b.model.downloadMb || 0) ||
+          b.score - a.score ||
+          a.order - b.order,
+      );
+      return pool[0].model;
+    }
+    pool.sort(
       (a, b) =>
         Number(b.supported) - Number(a.supported) ||
         b.quality - a.quality ||
@@ -286,7 +323,7 @@ export function pickInstalledModel(installed, stage, hardware = null, context = 
         a.ramMb - b.ramMb ||
         a.order - b.order,
     );
-    return fitting[0].model;
+    return pool[0].model;
   }
   rows.sort(
     (a, b) =>

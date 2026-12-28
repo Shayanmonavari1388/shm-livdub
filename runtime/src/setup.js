@@ -2,13 +2,16 @@
  * One-command setup for the local engine.
  *
  * `livdub-runtime setup` finds the real prebuilt programs for this operating
- * system (whisper.cpp, llama.cpp, piper), puts them in <models>/bin, then
+ * system (TinyASR or whisper.cpp, llama.cpp, piper), puts them in <models>/bin, then
  * downloads the models that fit this machine. Nothing is faked: a part that
  * cannot be downloaded stays missing and is reported.
  */
 import { promises as fs } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, extname, dirname } from 'node:path';
 import { execFile } from 'node:child_process';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { createGunzip } from 'node:zlib';
+import { pipeline as streamPipeline } from 'node:stream/promises';
 import { downloadFile } from './downloader.js';
 import { detectEngines } from './engines.js';
 import { detectHardware } from './hardware.js';
@@ -46,6 +49,20 @@ export const FFMPEG_URLS = {
   linux: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz',
   darwin: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-macos64-gpl.zip',
 };
+
+/** LiveDub release that carries the prebuilt TinyASR command-line engine. */
+export const TINYASR_RELEASE_TAG = 'v1.1.12';
+
+/** Download URL of the TinyASR engine for one operating system and CPU. */
+export function tinyAsrEngineUrl(platform = process.platform, arch = process.arch) {
+  const os = platformKey(platform);
+  const cpu = arch === 'arm64' ? 'arm64' : 'x64';
+  const suffix = os === 'win32' ? '.exe' : '';
+  return (
+    'https://github.com/Shayanmonavari1388/shm-livdub/releases/download/' +
+    `${TINYASR_RELEASE_TAG}/tinyasr-cli-${os}-${cpu}${suffix}`
+  );
+}
 
 export function platformKey(platform = process.platform) {
   return platform === 'darwin' ? 'darwin' : platform === 'win32' ? 'win32' : 'linux';
@@ -96,7 +113,7 @@ export function pickReleaseAsset(releases, source, platform = process.platform) 
 
 /** Programs the pipeline needs in <models>/bin, by stage. */
 export const NEEDED_PROGRAMS = {
-  stt: ['whisper-cli', 'whisper-cli.exe', 'main', 'main.exe'],
+  stt: ['whisper-cli', 'whisper-cli.exe', 'main', 'main.exe', 'tinyasr-cli', 'tinyasr-cli.exe'],
   translate: ['llama-cli', 'llama-cli.exe'],
   tts: ['piper', 'piper.exe'],
 };
@@ -164,6 +181,8 @@ async function liftSingleFolder(dir) {
 export async function ensureEngines({
   dir,
   platform = process.platform,
+  arch = process.arch,
+  sttEngine = 'whisper.cpp',
   log = () => {},
   download = downloadFile,
 } = {}) {
@@ -172,7 +191,10 @@ export async function ensureEngines({
   const report = { downloaded: [], present: [], failed: [] };
 
   const wants = [
-    ['stt', before.stt.available],
+    [
+      'stt',
+      sttEngine === 'tinyasr' ? before.stt.tinyasrAvailable : before.stt.whisperAvailable,
+    ],
     ['translate', before.translate.available],
     ['tts', before.tts.available],
     ['ffmpeg', before.ffmpeg.available],
@@ -186,6 +208,25 @@ export async function ensureEngines({
     try {
       let url;
       let name;
+      if (stage === 'stt' && sttEngine === 'tinyasr') {
+        // The light speech engine ships with the LiveDub release itself, so
+        // a weak machine does not download whisper.cpp at all.
+        url = tinyAsrEngineUrl(platform, arch);
+        const targetDir = join(binDir, 'tinyasr');
+        const program = join(
+          targetDir,
+          platformKey(platform) === 'win32' ? 'tinyasr-cli.exe' : 'tinyasr-cli',
+        );
+        log(`download stt: ${url.split('/').pop()}`);
+        await download({
+          url,
+          dest: program,
+          onProgress: (event) => log(`  stt ${progressText(event)}`),
+        });
+        if (platformKey(platform) !== 'win32') await fs.chmod(program, 0o755);
+        report.downloaded.push(stage);
+        continue;
+      }
       if (stage === 'tts') {
         url = PIPER_URLS[platformKey(platform)];
         if (!url) throw new Error('piper-has-no-build-for-this-os');
@@ -252,6 +293,65 @@ export function voiceIsCompatible(config) {
   return Object.keys(map).every((key) => [...key].length === 1);
 }
 
+async function gunzipFile(source, dest) {
+  await fs.mkdir(dirname(dest), { recursive: true });
+  const part = `${dest}.part`;
+  await streamPipeline(createReadStream(source), createGunzip(), createWriteStream(part));
+  await fs.rename(part, dest);
+}
+
+/**
+ * Download every file one catalogue model needs and unpack gzipped runtime
+ * files (Telegram TinyASR ships .tzf.gz plus a gzipped Silero VAD).
+ * Returns the main runtime file path.
+ */
+export async function downloadModelFiles({
+  dir,
+  model,
+  log = () => {},
+  download = downloadFile,
+  signal = undefined,
+  onProgress = null,
+  remoteSizeImpl = remoteSize,
+}) {
+  const modelDir = join(dir, model.id);
+  const files = [
+    { file: model.file, runtimeFile: model.runtimeFile, archive: model.archive, url: model.url, sha256: model.sha256 },
+    ...(Array.isArray(model.extraFiles) ? model.extraFiles : []),
+  ];
+  let mainRuntimePath = null;
+  for (const item of files) {
+    const archivePath = join(modelDir, item.file);
+    const runtimePath = join(modelDir, item.runtimeFile || item.file);
+    if (!mainRuntimePath) mainRuntimePath = runtimePath;
+    const expectedBytes = await remoteSizeImpl(item.url);
+    await download({
+      url: item.url,
+      dest: archivePath,
+      sha256: item.sha256 || null,
+      expectedBytes,
+      signal,
+      onProgress: onProgress || ((event) => log(`  ${model.id} ${progressText(event)}`)),
+    });
+    if (item.archive === 'gzip' && runtimePath !== archivePath) {
+      await gunzipFile(archivePath, runtimePath);
+      await fs.rm(archivePath, { force: true });
+    }
+  }
+  if (model.configUrl) {
+    await download({ url: model.configUrl, dest: `${mainRuntimePath}.json`, signal });
+    if (model.stage === 'tts') {
+      const config = JSON.parse(await fs.readFile(`${mainRuntimePath}.json`, 'utf8'));
+      if (!voiceIsCompatible(config)) {
+        await fs.rm(mainRuntimePath, { force: true });
+        await fs.rm(`${mainRuntimePath}.json`, { force: true });
+        throw new Error('voice-not-compatible-with-piper-1.2');
+      }
+    }
+  }
+  return mainRuntimePath;
+}
+
 /** Install the models of one plan into <models>, skipping what is there. */
 export async function installPlanModels({ dir, ids, log = () => {}, download = downloadFile }) {
   const installed = await readInstalled(dir);
@@ -269,26 +369,7 @@ export async function installPlanModels({ dir, ids, log = () => {}, download = d
     }
     try {
       log(`model ${id} (${model.downloadMb} MB)`);
-      const target = join(dir, id, model.file);
-      const expectedBytes = await remoteSize(model.url);
-      await download({
-        url: model.url,
-        dest: target,
-        sha256: model.sha256,
-        expectedBytes,
-        onProgress: (event) => log(`  ${id} ${progressText(event)}`),
-      });
-      if (model.configUrl) {
-        await download({ url: model.configUrl, dest: `${target}.json` });
-        if (model.stage === 'tts') {
-          const config = JSON.parse(await fs.readFile(`${target}.json`, 'utf8'));
-          if (!voiceIsCompatible(config)) {
-            await fs.rm(target, { force: true });
-            await fs.rm(`${target}.json`, { force: true });
-            throw new Error('voice-not-compatible-with-piper-1.2');
-          }
-        }
-      }
+      const target = await downloadModelFiles({ dir, model, log, download });
       installed[id] = {
         id,
         stage: model.stage,
@@ -339,14 +420,29 @@ export async function runSetup({
   const output = { ok: false, dir, requestedProfile: profile };
   await fs.mkdir(dir, { recursive: true });
 
-  if (withEngines) {
-    output.engines = await ensureEngines({ dir, log, download });
-  }
-
   const detected = hardware || (await detectHardware({ modelsDir: dir }));
   // A benchmark from an earlier setup is real data about this machine.
   detected.measured = await loadMeasured(dir);
   const plan = setupPlan(detected, { profile, targetLang, sourceLang });
+  // Remember the chosen size profile, so an installed light TinyASR model is
+  // really used instead of a larger Whisper model left from an earlier setup.
+  await fs.writeFile(
+    join(dir, 'profile.json'),
+    JSON.stringify(
+      { profile: plan.profile, requestedProfile: profile, sourceLang, targetLang },
+      null,
+      2,
+    ),
+    'utf8',
+  );
+  if (withEngines) {
+    output.engines = await ensureEngines({
+      dir,
+      sttEngine: plan.stt && plan.stt.model.engine ? plan.stt.model.engine : 'whisper.cpp',
+      log,
+      download,
+    });
+  }
   output.plan = {
     profile: plan.profile,
     requestedProfile: plan.requestedProfile || profile,
@@ -369,7 +465,7 @@ export async function runSetup({
 
   const engines = await detectEngines({ binDirs: [join(dir, 'bin')] });
   const installed = await readInstalled(dir);
-  const models = installedModels(installed, detected, { targetLang, sourceLang });
+  const models = installedModels(installed, detected, { targetLang, sourceLang, profile: plan.profile });
   const probe = await probePipeline({ engines, models, modelsDir: dir });
   output.probe = probe;
   output.ready = engines.stt.available && engines.translate.available && engines.tts.available && probe.ready;

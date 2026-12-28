@@ -67,7 +67,7 @@ function zipDir(sourceDir, outFile, files = walk(sourceDir), nameFor) {
 
     // Unix permissions so that shell scripts, the launcher and the bundled
     // node binary keep their execute bit when the zip is unpacked on Linux.
-    const mode = /(\.sh$|\/livdub-runtime$|\/node$|\/gradlew$)/.test(name) ? 0o100755 : 0o100644;
+    const mode = /(\.sh$|\/livdub-runtime$|\/node$|\/gradlew$|\/tinyasr-cli$)/.test(name) ? 0o100755 : 0o100644;
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(0x0314, 4); // made by: Unix
@@ -110,7 +110,7 @@ zipDir(runtimeDir, join(outDir, `shm-livdub-local-runtime-${runtimeManifest.vers
 // The full source tree, ready to upload to GitHub: no build output, no caches.
 // The Android signing keystore is generated on the build machine and must not
 // be published with the source.
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'staging', 'keystore', '.gradle', '.idea']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'staging', 'keystore', '.gradle', '.idea', 'native-bin', 'tinyasr-upstream']);
 function walkSource(dir, files = []) {
   for (const entry of readdirSync(dir)) {
     if (SKIP_DIRS.has(entry)) continue;

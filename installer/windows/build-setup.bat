@@ -31,7 +31,7 @@ if not exist "%NODE_ZIP%" (
 rem --- app version from runtime\package.json ---
 set "APP_VERSION="
 for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "(Get-Content -Raw '%ROOT%\runtime\package.json' | ConvertFrom-Json).version"`) do set "APP_VERSION=%%V"
-if not defined APP_VERSION set "APP_VERSION=1.4.4"
+if not defined APP_VERSION set "APP_VERSION=1.4.5"
 echo Building Sh.M LiveDub Local Engine %APP_VERSION%
 
 rem --- clean staging ---
@@ -54,6 +54,8 @@ xcopy "%ROOT%\runtime\bin" "%STAGE%\runtime\bin" /E /I /Y /Q >nul
 xcopy "%ROOT%\runtime\src" "%STAGE%\runtime\src" /E /I /Y /Q >nul
 xcopy "%ROOT%\runtime\ui" "%STAGE%\runtime\ui" /E /I /Y /Q >nul
 xcopy "%ROOT%\runtime\node_modules" "%STAGE%\runtime\node_modules" /E /I /Y /Q >nul
+xcopy "%ROOT%\runtime\native" "%STAGE%\runtime\native" /E /I /Y /Q >nul
+if exist "%ROOT%\runtime\native-bin" xcopy "%ROOT%\runtime\native-bin" "%STAGE%\runtime\native-bin" /E /I /Y /Q >nul
 copy /y "%ROOT%\runtime\package.json" "%STAGE%\runtime\package.json" >nul
 copy /y "%ROOT%\runtime\package-lock.json" "%STAGE%\runtime\package-lock.json" >nul
 copy /y "%ROOT%\runtime\start-windows.cmd" "%STAGE%\runtime\start-windows.cmd" >nul

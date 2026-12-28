@@ -8,7 +8,13 @@ import {
   NEEDED_PROGRAMS,
   voiceIsCompatible,
   setupPlan,
+  tinyAsrEngineUrl,
+  downloadModelFiles,
 } from '../runtime/src/setup.js';
+import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { getModel } from '../runtime/src/registry.js';
 import { fit } from '../runtime/src/recommend.js';
 
@@ -117,4 +123,32 @@ test('whisper.cpp is looked up by both of its program names', () => {
   assert.ok(NEEDED_PROGRAMS.stt.includes('main.exe'));
   assert.ok(NEEDED_PROGRAMS.translate.includes('llama-cli.exe'));
   assert.ok(NEEDED_PROGRAMS.tts.includes('piper.exe'));
+});
+
+
+test('the TinyASR engine asset is chosen per operating system', () => {
+  assert.match(tinyAsrEngineUrl('win32', 'x64'), /tinyasr-cli-win32-x64\.exe$/);
+  assert.match(tinyAsrEngineUrl('linux', 'x64'), /tinyasr-cli-linux-x64$/);
+  assert.match(tinyAsrEngineUrl('darwin', 'arm64'), /tinyasr-cli-darwin-arm64$/);
+  assert.ok(NEEDED_PROGRAMS.stt.includes('tinyasr-cli.exe'));
+});
+
+test('setup unpacks the gzipped TinyASR model and VAD files', async () => {
+  const dir = await fs.mkdtemp(join(tmpdir(), 'livdub-tinyasr-setup-'));
+  try {
+    const model = getModel('tinyasr-en-fa');
+    const download = async ({ url, dest }) => {
+      await fs.mkdir(join(dest, '..'), { recursive: true });
+      await fs.writeFile(dest, gzipSync(url.includes('silero') ? 'vad-bytes' : 'model-bytes'));
+      return { ok: true };
+    };
+    const target = await downloadModelFiles({ dir, model, download, remoteSizeImpl: async () => null });
+    assert.equal(await fs.readFile(target, 'utf8'), 'model-bytes');
+    assert.equal(
+      await fs.readFile(join(dir, 'tinyasr-en-fa', 'silero_vad.onnx'), 'utf8'),
+      'vad-bytes',
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
 });

@@ -147,3 +147,18 @@ test('only models the runtime can really download are installable', () => {
 test('a missing model is null, not a crash', () => {
   assert.equal(getModel('does-not-exist'), null);
 });
+
+
+test('Telegram TinyASR is the light installable speech model', () => {
+  const model = getModel('tinyasr-en-fa');
+  assert.ok(model, 'tinyasr-en-fa is missing');
+  assert.equal(model.engine, 'tinyasr');
+  assert.equal(model.installable, true);
+  assert.ok(model.downloadMb <= 32, `download is ${model.downloadMb} MB`);
+  assert.ok(model.ramMb <= 128);
+  assert.deepEqual(model.languages, ['en', 'fa']);
+  assert.equal(model.codeLicense, 'GPL-3.0-or-later');
+  assert.equal(model.weightsLicense, 'GPL-3.0-or-later');
+  assert.match(model.url, /TelegramMessenger\/TinyASR/);
+  assert.equal(model.extraFiles[0].runtimeFile, 'silero_vad.onnx');
+});

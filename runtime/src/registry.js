@@ -52,6 +52,42 @@ export function qualityClass(model) {
 
 export const MODELS = [
   {
+    id: 'tinyasr-en-fa',
+    stage: 'stt',
+    engine: 'tinyasr',
+    name: 'Telegram TinyASR (English + Persian)',
+    version: 'INT4 en-fa',
+    file: 'en-fa.tzf.gz',
+    runtimeFile: 'en-fa.tzf',
+    archive: 'gzip',
+    url: 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-fa.tzf.gz',
+    extraFiles: [
+      {
+        file: 'silero_vad.onnx.gz',
+        runtimeFile: 'silero_vad.onnx',
+        archive: 'gzip',
+        url: 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz',
+      },
+    ],
+    sha256: null,
+    // 30.1 MB model pack + about 1.9 MB Silero VAD, both gzipped.
+    downloadMb: 32,
+    ramMb: 96,
+    vramMb: 0,
+    cpu: true,
+    gpu: false,
+    languages: ['en', 'fa'],
+    faQuality: 4,
+    latency: 'fast',
+    codeLicense: 'GPL-3.0-or-later',
+    weightsLicense: 'GPL-3.0-or-later',
+    commercial: 'yes',
+    installable: true,
+    notes:
+      'Telegram TinyASR light local speech model: about 32 MB to download and about 46 MB loaded in RAM. ' +
+      'English and Persian only; other source languages use Whisper. GPL-3.0-or-later, source is public.',
+  },
+  {
     id: 'whisper-large-v3',
     stage: 'stt',
     engine: 'whisper.cpp',

@@ -26,7 +26,7 @@ import {
 } from './registry.js';
 import { recommend, recommendAll, installedModels, AUTO_PROFILE } from './recommend.js';
 import { downloadFile, createJob } from './downloader.js';
-import { runSetup, remoteSize } from './setup.js';
+import { runSetup, downloadModelFiles, ensureEngines } from './setup.js';
 import { WarmPool } from './warm.js';
 import { dubVideo, safeBaseName } from './video.js';
 import {
@@ -49,7 +49,7 @@ import {
 } from './pipeline.js';
 
 export const DEFAULT_PORT = 8747;
-export const RUNTIME_VERSION = '1.4.4';
+export const RUNTIME_VERSION = '1.4.5';
 
 export function homeDir() {
   return process.env.LIVDUB_HOME || join(homedir(), '.shm-livdub');
@@ -181,23 +181,23 @@ async function installModels({ ids, dir, onProgress, signal }) {
     index += 1;
     onProgress({ current: id, done: index - 1 });
 
-    const target = modelPath(dir, model);
-    // downloadMb in the catalogue is rounded, so it must not be the exact
-    // expected byte count: a rounded size rejects a complete download.
-    const expectedBytes = (await remoteSize(model.url)) || (model.downloadMb ? model.downloadMb * 1024 * 1024 : null);
-    await downloadFile({
-      url: model.url,
-      dest: target,
-      sha256: model.sha256,
-      expectedBytes,
+    if (model.engine === 'tinyasr') {
+      // Installing the light model from the catalogue also installs its
+      // small local engine; whisper.cpp is not downloaded for it.
+      await ensureEngines({
+        dir,
+        sttEngine: 'tinyasr',
+        download: (options) => downloadFile({ ...options, signal }),
+      });
+    }
+    const target = await downloadModelFiles({
+      dir,
+      model,
       signal,
+      download: (options) => downloadFile({ ...options, signal }),
       onProgress: (event) =>
         onProgress({ current: id, bytes: event.bytes, totalBytes: event.total, done: index - 1 }),
     });
-
-    if (model.configUrl) {
-      await downloadFile({ url: model.configUrl, dest: `${target}.json`, signal });
-    }
 
     const entry = {
       id,
@@ -322,23 +322,39 @@ export async function createRuntimeServer({
     return readInstalled(dir);
   }
 
-  async function localModels() {
+  async function savedProfile() {
+    try {
+      const data = JSON.parse(await fs.readFile(join(dir, 'profile.json'), 'utf8'));
+      return ['performance', 'balanced', 'quality'].includes(data.profile) ? data.profile : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function localModels(sourceLang = 'auto', targetLang = 'fa') {
     const installed = await installedMap();
     const hw = await hardware();
-    return installedModels(installed, hw, { targetLang: 'fa', sourceLang: 'auto' });
+    return installedModels(installed, hw, {
+      targetLang,
+      sourceLang,
+      profile: await savedProfile(),
+    });
   }
 
   // Finding the engines starts six short processes, which is real work on a
   // slow CPU. A short cache keeps a live segment from paying it every time.
-  let readinessCache = { value: null, at: 0 };
-  async function readiness({ fresh = false } = {}) {
-    if (!fresh && readinessCache.value && Date.now() - readinessCache.at < 15000) {
+  // The cache is per language pair: TinyASR en-fa is right for English or
+  // Persian speech, while another source language needs an installed Whisper.
+  let readinessCache = { value: null, at: 0, key: '' };
+  async function readiness({ fresh = false, source = 'auto', target = 'fa' } = {}) {
+    const key = `${source}|${target}`;
+    if (!fresh && readinessCache.value && readinessCache.key === key && Date.now() - readinessCache.at < 15000) {
       return readinessCache.value;
     }
     const engines = await detectEngines({ binDirs: [join(dir, 'bin')] });
-    const models = await localModels();
+    const models = await localModels(source, target);
     const probe = await probePipeline({ engines, models, modelsDir: dir });
-    readinessCache = { value: { engines, models, probe }, at: Date.now() };
+    readinessCache = { value: { engines, models, probe }, at: Date.now(), key };
     return readinessCache.value;
   }
 
@@ -540,7 +556,7 @@ export async function createRuntimeServer({
         const source = url.searchParams.get('source') || 'auto';
         const name = basename(url.searchParams.get('name') || 'video.mp4').slice(0, 160) || 'video.mp4';
         const ext = /^\.[a-z0-9]{1,8}$/i.test(extname(name)) ? extname(name).toLowerCase() : '.mp4';
-        const state = await readiness();
+        const state = await readiness({ source, target });
         if (!state.engines.ffmpeg.available) {
           json(res, 503, { ok: false, error: 'ffmpeg-missing' });
           return;
@@ -927,7 +943,9 @@ export async function createRuntimeServer({
 
       if (path === '/v1/stt' && req.method === 'POST') {
         if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
-        const state = await readiness();
+        const source = url.searchParams.get('source') || 'auto';
+        const target = url.searchParams.get('target') || 'fa';
+        const state = await readiness({ source, target });
         if (!state.models.stt) {
           json(res, 503, { ok: false, error: 'not-ready', missing: ['stt-model'] });
           return;
@@ -943,8 +961,6 @@ export async function createRuntimeServer({
         for (let i = 0; i < pcm.length; i += 1) pcm[i] = bytes.readInt16LE(i * 2);
         busy = true;
         try {
-          const source = url.searchParams.get('source') || 'auto';
-          const target = url.searchParams.get('target') || 'fa';
           const warm = await warmFor(state, ['stt']);
           const pipeline = pipelineFor(state, { source, target, warm });
           const text = await pipeline.transcribe(pcm);
@@ -1034,7 +1050,9 @@ export async function createRuntimeServer({
 
       if (path === '/v1/pipeline/audio' && req.method === 'POST') {
         if (busy) { json(res, 429, { ok: false, error: 'busy' }); return; }
-        const state = await readiness();
+        const source = url.searchParams.get('source') || 'auto';
+        const target = url.searchParams.get('target') || 'fa';
+        const state = await readiness({ source, target });
         if (!state.probe.ready) {
           json(res, 503, { ok: false, error: 'not-ready', missing: state.probe.missing });
           return;
@@ -1050,8 +1068,6 @@ export async function createRuntimeServer({
         busy = true;
         const started = Date.now();
         try {
-          const source = url.searchParams.get('source') || 'auto';
-          const target = url.searchParams.get('target') || 'fa';
           const hw = await hardware();
           const warm = await warmFor(state);
           const pipeline = pipelineFor(state, {

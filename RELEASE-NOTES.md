@@ -1,17 +1,17 @@
-# Sh.M LiveDub AI v1.1.11
+# Sh.M LiveDub AI v1.1.12
 
 Live AI dubbing for Chrome tabs, video files, and Android, by Shayan Monavari (Sh.M) — https://shayanmonavari.ir/
 
 ## Download / دانلود
 
-The old LiveDub icon has been removed everywhere and replaced with the new Sh.M LiveDub icon in the app, Windows installer and launcher, Chrome extension, Android launcher, Linux packages, macOS app bundle, control panel and website. All extension buttons (download, pair, detect hardware, refresh and every other action) now use the dark app theme instead of the white browser-default style. Video dubbing now has source-language and target-language selectors (automatic source detection included). Model size is selectable before download: Automatic chooses a light model for weak systems and the large model for strong systems; Light, Balanced and Best quality can also be chosen manually. The panel shows the exact models and download size first and no longer starts a multi-gigabyte download by itself. Local engine is now 1.4.4. Windows now installs a real ShM-LiveDub.exe launcher with its own icon and AppUserModelID, so Start menu, taskbar, startup and Settings > Apps show Sh.M LiveDub instead of Windows Script Host.
+Telegram TinyASR is now the light local speech-recognition option: the English + Persian INT4 pack is about 32 MB to download (model plus Silero VAD), uses about 46 MB of RAM, and runs fully on the user's computer. Automatic setup chooses TinyASR on weak systems and Whisper Large-v3 on strong systems; Light always chooses TinyASR for English/Persian speech, while other source languages keep using Whisper. The TinyASR engine is bundled for Windows, macOS and Linux, and the model pack downloads at setup time from TelegramMessenger/TinyASR (GPL-3.0-or-later; see runtime/native/THIRD-PARTY.md). Video dubbing has source-language and target-language selectors, model size is shown before download, and the local engine is now 1.4.5.
 
-آیکون قدیمی LiveDub همه‌جا حذف و آیکون جدید Sh.M LiveDub در برنامه، نصب‌کننده و لانچر ویندوز، افزونه کروم، لانچر اندروید، بسته‌های لینوکس، برنامه مک، پنل کنترل و سایت جایگزین شد. همه دکمه‌های افزونه (دانلود، اتصال، تشخیص سخت‌افزار، به‌روزرسانی و بقیه) حالا با تم تیره برنامه نمایش داده می‌شوند، نه استایل سفید پیش‌فرض مرورگر. در دوبله ویدیو انتخاب زبان مبدأ و مقصد اضافه شد (تشخیص خودکار مبدأ هم هست). حجم مدل قبل از دانلود قابل انتخاب است: حالت خودکار برای سیستم ضعیف مدل سبک و برای سیستم قوی مدل بزرگ می‌گیرد؛ سبک، متعادل و بهترین کیفیت هم دستی قابل انتخاب‌اند. پنل مدل‌ها و حجم دانلود را اول نشان می‌دهد و دیگر خودش دانلود چندگیگابایتی شروع نمی‌کند. نسخه موتور محلی 1.4.4 است. در ویندوز حالا لانچر واقعی ShM-LiveDub.exe با آیکون و هویت خودش نصب می‌شود تا منوی استارت، تسک‌بار، استارت‌آپ و فهرست برنامه‌ها Sh.M LiveDub را نشان دهند، نه Windows Script Host.
+مدل محلی جدید تلگرام، TinyASR، حالا گزینه سبک تشخیص گفتار است: بسته انگلیسی + فارسی آن حدود ۳۲ مگابایت دانلود دارد (مدل و VAD)، حدود ۴۶ مگابایت رم می‌گیرد و کامل روی کامپیوتر کاربر اجرا می‌شود. حالت خودکار برای سیستم ضعیف TinyASR و برای سیستم قوی Whisper Large-v3 می‌گیرد؛ حالت سبک برای گفتار انگلیسی/فارسی همیشه TinyASR است و زبان‌های مبدأ دیگر همچنان با Whisper کار می‌کنند. موتور TinyASR برای ویندوز، مک و لینوکس همراه برنامه است و بسته مدل هنگام نصب از TelegramMessenger/TinyASR دانلود می‌شود (مجوز GPL-3.0-or-later؛ توضیح در runtime/native/THIRD-PARTY.md). در دوبله ویدیو انتخاب زبان مبدأ و مقصد هست، حجم مدل قبل از دانلود نشان داده می‌شود و نسخه موتور محلی 1.4.5 است.
 
-- **Windows:** `ShM-LiveDub-Setup-*.exe` (installer) or `shm-livdub-1.1.11-windows-x64.zip` (portable, bundled Node.js)
-- **macOS (Apple Silicon):** `shm-livdub-1.1.11-macos-arm64.zip` or `.tar.gz` (bundled Node.js)
-- **Linux:** `shm-livdub-local-runtime_*_amd64.deb`, `shm-livdub-1.1.11-linux-x64.tar.gz`, or the Linux runtime zip (bundled Node.js)
-- **Chrome extension:** `shm-livdub-ai-1.1.11.zip`
+- **Windows:** `ShM-LiveDub-Setup-*.exe` (installer) or `shm-livdub-1.1.12-windows-x64.zip` (portable, bundled Node.js)
+- **macOS (Apple Silicon):** `shm-livdub-1.1.12-macos-arm64.zip` or `.tar.gz` (bundled Node.js)
+- **Linux:** `shm-livdub-local-runtime_*_amd64.deb`, `shm-livdub-1.1.12-linux-x64.tar.gz`, or the Linux runtime zip (bundled Node.js)
+- **Chrome extension:** `shm-livdub-ai-1.1.12.zip`
 - **Android:** APK asset (Android 10+)
 - **Complete package:** `shm-livdub-complete-*.zip`
 - Verify downloads with `SHA256SUMS.txt`.

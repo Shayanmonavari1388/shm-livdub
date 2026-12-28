@@ -6,16 +6,19 @@
  * an engine exists.
  *
  *   whisper.cpp (whisper-cli / main)  speech to text
+ *   TinyASR     (tinyasr-cli)         light local speech to text
  *   llama.cpp   (llama-cli / llama-server)  translation
  *   piper                              text to speech
  *   ffmpeg                             audio conversion (optional)
  */
 import { access, constants, readdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runCommand } from './hardware.js';
 
 export const ENGINE_BINARIES = {
   stt: ['whisper-cli', 'whisper.cpp', 'main'],
+  tinyasr: ['tinyasr-cli', 'tinyasr-cli.exe'],
   translate: ['llama-cli', 'llama-server'],
   tts: ['piper'],
   ffmpeg: ['ffmpeg'],
@@ -83,30 +86,48 @@ function versionLine(text) {
 /**
  * @param {{binDirs?: string[]}} options extra folders, e.g. <modelsDir>/bin
  */
+const BUNDLED_BIN_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'native-bin');
+
 export async function detectEngines({ binDirs = [] } = {}) {
-  const [stt, translate, tts, ffmpeg] = await Promise.all([
-    locate(ENGINE_BINARIES.stt, binDirs),
-    locate(ENGINE_BINARIES.translate, binDirs),
-    locate(ENGINE_BINARIES.tts, binDirs),
-    locate(ENGINE_BINARIES.ffmpeg, binDirs),
+  const searchDirs = [...binDirs, BUNDLED_BIN_DIR];
+  const [stt, tinyasr, translate, tts, ffmpeg] = await Promise.all([
+    locate(ENGINE_BINARIES.stt, searchDirs),
+    locate(ENGINE_BINARIES.tinyasr, searchDirs),
+    locate(ENGINE_BINARIES.translate, searchDirs),
+    locate(ENGINE_BINARIES.tts, searchDirs),
+    locate(ENGINE_BINARIES.ffmpeg, searchDirs),
   ]);
 
   const report = {
-    stt: { available: Boolean(stt), path: stt, version: null },
+    stt: {
+      available: Boolean(stt || tinyasr),
+      path: stt,
+      whisperPath: stt,
+      whisperAvailable: Boolean(stt),
+      tinyasrPath: tinyasr,
+      tinyasrAvailable: Boolean(tinyasr),
+      version: null,
+      tinyasrVersion: null,
+    },
+    tinyasr: { available: Boolean(tinyasr), path: tinyasr, version: null },
     translate: { available: Boolean(translate), path: translate, version: null },
     tts: { available: Boolean(tts), path: tts, version: null },
     ffmpeg: { available: Boolean(ffmpeg), path: ffmpeg, version: null },
   };
 
   if (stt) report.stt.version = versionLine(await runCommand(stt, ['--help']));
+  if (tinyasr) {
+    report.tinyasr.version = versionLine(await runCommand(tinyasr, ['--version']));
+    report.stt.tinyasrVersion = report.tinyasr.version;
+  }
   if (translate) report.translate.version = versionLine(await runCommand(translate, ['--version']));
   if (tts) report.tts.version = versionLine(await runCommand(tts, ['--help']));
   if (ffmpeg) report.ffmpeg.version = versionLine(await runCommand(ffmpeg, ['-version']));
 
   report.ready = report.stt.available && report.translate.available && report.tts.available;
-  report.missing = Object.entries(report)
-    .filter(([, value]) => value && value.available === false)
-    .map(([key]) => key);
+  report.missing = ['stt', 'translate', 'tts', 'ffmpeg'].filter(
+    (key) => report[key] && report[key].available === false,
+  );
 
   return report;
 }

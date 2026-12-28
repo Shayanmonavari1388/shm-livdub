@@ -45,7 +45,11 @@ if [ ! -d "$ROOT/runtime/node_modules" ]; then
   exit 1
 fi
 
-cp -R "$ROOT/runtime/bin" "$ROOT/runtime/src" "$ROOT/runtime/ui" "$ROOT/runtime/node_modules" "$DIR/runtime/"
+cp -R "$ROOT/runtime/bin" "$ROOT/runtime/src" "$ROOT/runtime/ui" "$ROOT/runtime/native" "$ROOT/runtime/node_modules" "$DIR/runtime/"
+if [ -d "$ROOT/runtime/native-bin" ]; then
+  cp -R "$ROOT/runtime/native-bin" "$DIR/runtime/"
+  chmod +x "$DIR/runtime/native-bin/tinyasr-cli" 2>/dev/null || true
+fi
 cp "$ROOT/runtime/package.json" "$ROOT/runtime/package-lock.json" "$ROOT/runtime/start-linux.sh" "$DIR/runtime/"
 chmod +x "$DIR/runtime/start-linux.sh"
 

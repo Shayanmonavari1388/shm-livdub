@@ -246,10 +246,38 @@ test('an installed entry outside the catalogue and an empty map do not crash', (
 test('automatic selection is light on a weak system and large on a strong system', () => {
   const weak = recommend(PROFILES.weak, { profile: 'auto', targetLang: 'fa', sourceLang: 'auto' });
   assert.equal(weak.profile, 'performance');
-  assert.equal(weak.stt.model.id, 'whisper-large-v3-turbo-q5');
-  assert.ok(weak.stt.model.downloadMb < 600);
+  assert.equal(weak.stt.model.id, 'tinyasr-en-fa');
+  assert.ok(weak.stt.model.downloadMb < 40);
   const strong = recommend(PROFILES.pro, { profile: 'auto', targetLang: 'fa', sourceLang: 'auto' });
   assert.equal(strong.profile, 'quality');
   assert.equal(strong.stt.model.id, 'whisper-large-v3');
   assert.ok(strong.stt.model.downloadMb > 3000);
+});
+
+
+test('the light profile is Telegram TinyASR for English and Persian speech', () => {
+  const en = recommend(PROFILES.weak, { profile: 'performance', targetLang: 'fa', sourceLang: 'en' });
+  assert.equal(en.stt.model.id, 'tinyasr-en-fa');
+  assert.equal(en.stt.model.engine, 'tinyasr');
+  assert.ok(en.stt.model.downloadMb <= 32);
+  const fa = recommend(PROFILES.weak, { profile: 'performance', targetLang: 'en', sourceLang: 'fa' });
+  assert.equal(fa.stt.model.id, 'tinyasr-en-fa');
+});
+
+test('TinyASR en-fa is never chosen for another source language', () => {
+  const ar = recommend(PROFILES.weak, { profile: 'performance', targetLang: 'fa', sourceLang: 'ar' });
+  assert.notEqual(ar.stt.model.id, 'tinyasr-en-fa');
+  assert.equal(ar.stt.model.engine, 'whisper.cpp');
+});
+
+test('an installed TinyASR model wins in the light profile, Whisper wins for Arabic', () => {
+  const installed = installedOf(['whisper-large-v3', 'tinyasr-en-fa']);
+  const light = installedModels(installed, PROFILES.weak, {
+    targetLang: 'fa', sourceLang: 'en', profile: 'performance',
+  });
+  assert.equal(light.stt.id, 'tinyasr-en-fa');
+  const arabic = installedModels(installed, PROFILES.weak, {
+    targetLang: 'fa', sourceLang: 'ar', profile: 'performance',
+  });
+  assert.equal(arabic.stt.id, 'whisper-large-v3');
 });
