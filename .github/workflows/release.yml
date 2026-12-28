@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -11,12 +13,14 @@ permissions:
 
 jobs:
   test:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npm ci --prefix runtime
       - run: npm run check
       - run: npm test
 
@@ -28,11 +32,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npm ci --prefix runtime
       - name: Build extension, runtime and source zips
         run: npm run zip
       - name: Build the Linux package
         run: npm run build:linux
-      - name: Rebuild the complete zip so it includes the Linux package
+      - name: Build the Linux .deb package
+        run: npm run build:deb
+      - name: Build the Linux desktop package (bundled Node.js)
+        run: |
+          node tools/build-desktop.mjs linux
+          cd dist/desktop && tar -czf ../shm-livdub-1.1.6.1-linux-x64.tar.gz shm-livdub-1.1.6.1-linux-x64
+      - name: Rebuild the complete zip so it includes the Linux packages
         run: node tools/pack.mjs
       - uses: actions/upload-artifact@v4
         with:
@@ -40,7 +51,29 @@ jobs:
           path: |
             dist/*.zip
             dist/*.tar.gz
+            dist/*.deb
             dist/*.sha256
+
+  android-apk:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-34
+            build-tools;34.0.0
+      - name: Build the Android APK
+        run: bash android/build-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/*.apk
 
   windows-setup:
     needs: test
@@ -50,24 +83,68 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npm ci --prefix runtime
       - name: Install Inno Setup 6
         run: choco install innosetup -y --no-progress
       - name: Build the Windows setup
         shell: cmd
         run: installer\windows\build-setup.bat
+      - name: Build the Windows desktop package (bundled Node.js)
+        shell: pwsh
+        run: |
+          node tools/build-desktop.mjs windows
+          Compress-Archive -Path dist/desktop/shm-livdub-1.1.6.1-windows-x64 -DestinationPath dist/shm-livdub-1.1.6.1-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-setup
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/shm-livdub-1.1.6.1-windows-x64.zip
+
+  macos-package:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix runtime
+      - name: Build the macOS desktop package (bundled Node.js)
+        run: |
+          node tools/build-desktop.mjs macos
+          cd dist/desktop
+          tar -czf ../shm-livdub-1.1.6.1-macos-arm64.tar.gz shm-livdub-1.1.6.1-macos-arm64
+          zip -qry ../shm-livdub-1.1.6.1-macos-arm64.zip shm-livdub-1.1.6.1-macos-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-package
+          path: |
+            dist/shm-livdub-1.1.6.1-macos-arm64.tar.gz
+            dist/shm-livdub-1.1.6.1-macos-arm64.zip
 
   github-release:
-    needs: [packages, windows-setup]
+    needs: [packages, windows-setup, macos-package, android-apk]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+      - name: Remove the old temporary V1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete V1 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+      - name: Checksums
+        run: |
+          cd artifacts
+          find . -type f | sort | while read -r f; do sha256sum "$f"; done > ../SHA256SUMS.txt
+          cat ../SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/*
-          generate_release_notes: true
+          tag_name: v1.1.6.1
+          name: Sh.M LiveDub AI v1.1.6.1
+          body_path: RELEASE-NOTES.md
+          files: |
+            artifacts/**/*
+            SHA256SUMS.txt
