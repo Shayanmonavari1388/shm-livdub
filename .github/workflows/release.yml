@@ -24,6 +24,20 @@ jobs:
       - run: chmod +x installer/linux/build-linux.sh installer/linux/build-deb.sh installer/linux/install.sh installer/linux/uninstall.sh installer/linux/livdub-runtime runtime/start-linux.sh
       - run: npm run check
       - run: npm test
+      - name: Replace the old icon binaries in the repository and website
+        if: github.ref == 'refs/heads/main'
+        run: |
+          node tools/restore-icons.mjs
+          git config user.name "Shayan Monavari"
+          git config user.email "157396608+Shayanmonavari1388@users.noreply.github.com"
+          git add assets/icon.png docs/assets/icon.png extension/icons installer/icons runtime/ui/favicon.png android/app/src/main/res android-studio/app/src/main/res
+          git update-index --chmod=+x installer/linux/build-linux.sh installer/linux/build-deb.sh installer/linux/install.sh installer/linux/uninstall.sh installer/linux/livdub-runtime runtime/start-linux.sh android/build-apk.sh || true
+          if git diff --cached --quiet; then
+            echo "icons already current"
+          else
+            git commit -m "Replace old LiveDub icon with the new icon everywhere [skip ci]"
+            git push origin HEAD:main
+          fi
 
   packages:
     needs: test
@@ -43,7 +57,7 @@ jobs:
       - name: Build the Linux desktop package (bundled Node.js)
         run: |
           node tools/build-desktop.mjs linux
-          cd dist/desktop && tar -czf ../shm-livdub-1.1.10-linux-x64.tar.gz shm-livdub-1.1.10-linux-x64
+          cd dist/desktop && tar -czf ../shm-livdub-1.1.11-linux-x64.tar.gz shm-livdub-1.1.11-linux-x64
       - name: Rebuild the complete zip so it includes the Linux packages
         run: node tools/pack.mjs
       - uses: actions/upload-artifact@v4
@@ -60,13 +74,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: >
+          packages: |
             platforms;android-34
             build-tools;34.0.0
       - name: Build the Android APK
@@ -94,13 +111,13 @@ jobs:
         shell: pwsh
         run: |
           node tools/build-desktop.mjs windows
-          Compress-Archive -Path dist/desktop/shm-livdub-1.1.10-windows-x64 -DestinationPath dist/shm-livdub-1.1.10-windows-x64.zip
+          Compress-Archive -Path dist/desktop/shm-livdub-1.1.11-windows-x64 -DestinationPath dist/shm-livdub-1.1.11-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-setup
           path: |
             dist/*.exe
-            dist/shm-livdub-1.1.10-windows-x64.zip
+            dist/shm-livdub-1.1.11-windows-x64.zip
 
   macos-package:
     needs: test
@@ -115,14 +132,14 @@ jobs:
         run: |
           node tools/build-desktop.mjs macos
           cd dist/desktop
-          tar -czf ../shm-livdub-1.1.10-macos-arm64.tar.gz shm-livdub-1.1.10-macos-arm64
-          zip -qry ../shm-livdub-1.1.10-macos-arm64.zip shm-livdub-1.1.10-macos-arm64
+          tar -czf ../shm-livdub-1.1.11-macos-arm64.tar.gz shm-livdub-1.1.11-macos-arm64
+          zip -qry ../shm-livdub-1.1.11-macos-arm64.zip shm-livdub-1.1.11-macos-arm64
       - uses: actions/upload-artifact@v4
         with:
           name: macos-package
           path: |
-            dist/shm-livdub-1.1.10-macos-arm64.tar.gz
-            dist/shm-livdub-1.1.10-macos-arm64.zip
+            dist/shm-livdub-1.1.11-macos-arm64.tar.gz
+            dist/shm-livdub-1.1.11-macos-arm64.zip
 
   github-release:
     needs: [packages, windows-setup, macos-package, android-apk]
@@ -143,8 +160,8 @@ jobs:
           cat ../SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.10
-          name: Sh.M LiveDub AI v1.1.10
+          tag_name: v1.1.11
+          name: Sh.M LiveDub AI v1.1.11
           body_path: RELEASE-NOTES.md
           files: |
             artifacts/**/*
