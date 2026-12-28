@@ -1,17 +1,17 @@
-# Sh.M LiveDub AI v1.1.7
+# Sh.M LiveDub AI v1.1.8
 
 Live AI dubbing for Chrome tabs, video files, and Android, by Shayan Monavari (Sh.M) — https://shayanmonavari.ir/
 
 ## Download / دانلود
 
-This release fixes the app icon everywhere: Windows installer, shortcuts, control panel, Chrome extension, Linux and Android now use the real Sh.M LiveDub icon (the old icon and the temporary triangle logo are gone). Local engine is now 1.4.1.
+Video dubbing now has source-language and target-language selectors (automatic source detection included). Model size is selectable before download: Automatic chooses a light model for weak systems and the large model for strong systems; Light, Balanced and Best quality can also be chosen manually. The panel shows the exact models and download size first and no longer starts a multi-gigabyte download by itself. Local engine is now 1.4.2.
 
-در این نسخه آیکون واقعی Sh.M LiveDub در نصب‌کننده ویندوز، میان‌برها، پنل کنترل، افزونه کروم، لینوکس و اندروید گذاشته شد؛ آیکون قدیمی و لوگوی موقت مثلثی حذف شدند. نسخه موتور محلی 1.4.1 است.
+در دوبله ویدیو انتخاب زبان مبدأ و مقصد اضافه شد (تشخیص خودکار مبدأ هم هست). حجم مدل قبل از دانلود قابل انتخاب است: حالت خودکار برای سیستم ضعیف مدل سبک و برای سیستم قوی مدل بزرگ می‌گیرد؛ سبک، متعادل و بهترین کیفیت هم دستی قابل انتخاب‌اند. پنل مدل‌ها و حجم دانلود را اول نشان می‌دهد و دیگر خودش دانلود چندگیگابایتی شروع نمی‌کند. نسخه موتور محلی 1.4.2 است.
 
-- **Windows:** `ShM-LiveDub-Setup-*.exe` (installer) or `shm-livdub-1.1.7-windows-x64.zip` (portable, bundled Node.js)
-- **macOS (Apple Silicon):** `shm-livdub-1.1.7-macos-arm64.zip` or `.tar.gz` (bundled Node.js)
-- **Linux:** `shm-livdub-local-runtime_*_amd64.deb`, `shm-livdub-1.1.7-linux-x64.tar.gz`, or the Linux runtime zip (bundled Node.js)
-- **Chrome extension:** `shm-livdub-ai-1.1.7.zip`
+- **Windows:** `ShM-LiveDub-Setup-*.exe` (installer) or `shm-livdub-1.1.8-windows-x64.zip` (portable, bundled Node.js)
+- **macOS (Apple Silicon):** `shm-livdub-1.1.8-macos-arm64.zip` or `.tar.gz` (bundled Node.js)
+- **Linux:** `shm-livdub-local-runtime_*_amd64.deb`, `shm-livdub-1.1.8-linux-x64.tar.gz`, or the Linux runtime zip (bundled Node.js)
+- **Chrome extension:** `shm-livdub-ai-1.1.8.zip`
 - **Android:** APK asset (Android 10+)
 - **Complete package:** `shm-livdub-complete-*.zip`
 - Verify downloads with `SHA256SUMS.txt`.
@@ -38,6 +38,6 @@ This release fixes the app icon everywhere: Windows installer, shortcuts, contro
 
 ## Status
 
-222 tests pass, 5 skipped; 2 LAN tests require direct local-network access on the test machine. Online dubbing needs your own API key. Local models are downloaded from the control panel on first setup.
+Online dubbing needs your own API key. Local models are downloaded from the control panel after you choose Automatic, Light, Balanced or Best quality and see the download size. Offline voice output is Persian and English; other target languages use the online method.
 
 MIT License. Copyright (c) 2026 Shayan Monavari.

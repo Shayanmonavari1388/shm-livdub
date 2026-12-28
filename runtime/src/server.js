@@ -49,7 +49,7 @@ import {
 } from './pipeline.js';
 
 export const DEFAULT_PORT = 8747;
-export const RUNTIME_VERSION = '1.4.1';
+export const RUNTIME_VERSION = '1.4.2';
 
 export function homeDir() {
   return process.env.LIVDUB_HOME || join(homedir(), '.shm-livdub');

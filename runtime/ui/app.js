@@ -68,7 +68,7 @@ function setProgress(percent) {
 
 function setBusy(busy) {
   state.busy = busy;
-  for (const id of ['btn-setup', 'btn-bench', 'btn-translate', 'btn-speak', 'btn-folder', 'btn-copy', 'btn-report', 'btn-stop']) {
+  for (const id of ['btn-setup', 'setup-profile', 'btn-bench', 'btn-translate', 'btn-speak', 'btn-folder', 'btn-copy', 'btn-report', 'btn-stop']) {
     $(id).disabled = busy;
   }
   document.querySelectorAll('#models button').forEach((button) => {
@@ -211,15 +211,68 @@ async function followJob(id, onUpdate = () => {}) {
   }
 }
 
+
+const PROFILE_LABEL = { auto: 'خودکار', performance: 'سبک', balanced: 'متعادل', quality: 'بهترین کیفیت' };
+
+function selectedProfile() {
+  return $('setup-profile').value || 'auto';
+}
+
+function rememberPanelChoices() {
+  try {
+    localStorage.setItem('livdub-panel-choices', JSON.stringify({
+      profile: selectedProfile(),
+      source: $('video-source').value,
+      target: $('video-target').value,
+      mode: $('video-mode').value,
+    }));
+  } catch { /* private mode */ }
+}
+
+function restorePanelChoices() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('livdub-panel-choices') || '{}');
+    if (['auto', 'performance', 'balanced', 'quality'].includes(saved.profile)) $('setup-profile').value = saved.profile;
+    if ([...$('video-source').options].some((o) => o.value === saved.source)) $('video-source').value = saved.source;
+    if ([...$('video-target').options].some((o) => o.value === saved.target)) $('video-target').value = saved.target;
+    if (['offline', 'online'].includes(saved.mode)) $('video-mode').value = saved.mode;
+    $('video-online-box').classList.toggle('hidden', $('video-mode').value !== 'online');
+  } catch { /* first run */ }
+}
+
+/** Show exactly which models auto/manual selection will download, before downloading. */
+async function refreshSetupPlan() {
+  const profile = selectedProfile();
+  const source = $('video-source').value || 'auto';
+  const target = $('video-target').value || 'fa';
+  rememberPanelChoices();
+  try {
+    const query = new URLSearchParams({ profile, source, target });
+    const data = await api(`/v1/recommend?${query}`);
+    const plan = data.plans && data.plans[0];
+    if (!plan || !plan.ready) {
+      $('setup-plan').textContent = 'برای این زبان و سیستم، مدل آفلاین کامل پیدا نشد؛ روش آنلاین یا زبان مقصد فارسی/انگلیسی را انتخاب کنید.';
+      return null;
+    }
+    const names = [plan.stt, plan.translate, plan.tts].filter(Boolean).map((item) => item.model.name).join(' + ');
+    const size = plan.downloadMb >= 1024 ? `${faNumber(plan.downloadMb / 1024, 2)} گیگابایت` : `${faNumber(plan.downloadMb, 0)} مگابایت`;
+    $('setup-plan').textContent = `${PROFILE_LABEL[profile]} برای این سیستم: ${names} — حجم دانلود مدل‌ها حدود ${size}.`;
+    return plan;
+  } catch (error) {
+    $('setup-plan').textContent = `برنامه مدل خوانده نشد: ${error.message}`;
+    return null;
+  }
+}
+
 async function runSetup({ automatic = false } = {}) {
   if (state.busy) return;
   setBusy(true);
   setProgress(3);
-  log(automatic ? 'بررسی خودکار شروع شد.' : 'نصب شروع شد.');
+  log(automatic ? 'بررسی خودکار شروع شد.' : `نصب با انتخاب ${PROFILE_LABEL[selectedProfile()]} شروع شد.`);
   try {
     const started = await api('/v1/setup', {
       method: 'POST',
-      body: JSON.stringify({ profile: 'auto', targetLang: 'fa', sourceLang: 'auto' }),
+      body: JSON.stringify({ profile: selectedProfile(), targetLang: $('video-target').value || 'fa', sourceLang: $('video-source').value || 'auto' }),
     });
     const job = await followJob(started.job.id, (update) => {
       const percent = update.total ? (update.done / update.total) * 100 : 12;
@@ -484,7 +537,7 @@ function showVideoFile() {
 }
 
 function setVideoBusy(busy) {
-  for (const id of ['video-file', 'video-mode', 'btn-video-dub', 'btn-online-save', 'btn-online-test']) {
+  for (const id of ['video-file', 'video-mode', 'video-source', 'video-target', 'btn-video-dub', 'btn-online-save', 'btn-online-test']) {
     $(id).disabled = busy;
   }
   $('btn-video-cancel').disabled = !busy;
@@ -597,15 +650,26 @@ async function startVideoDub() {
     return;
   }
   const mode = $('video-mode').value;
+  const source = $('video-source').value || 'auto';
+  const target = $('video-target').value || 'fa';
+  rememberPanelChoices();
+  if (source !== 'auto' && source === target) {
+    videoLog('زبان مبدأ و مقصد یکی است؛ زبان دوبله را عوض کنید.', 'bad');
+    return;
+  }
+  if (mode === 'offline' && !['fa', 'en'].includes(target)) {
+    videoLog('صدای آفلاین فعلاً فارسی و انگلیسی است؛ برای این زبان روش آنلاین را انتخاب کنید.', 'bad');
+    return;
+  }
   if (mode === 'online' && !(await saveOnlineSettings(true))) return;
   setVideoBusy(true);
   $('video-bar').style.width = '2%';
   $('video-result').classList.add('hidden');
   state.videoLastLine = '';
-  videoLog(`دوبله شروع شد: ${file.name} (${mode === 'online' ? 'آنلاین' : 'آفلاین'})`);
+  videoLog(`دوبله شروع شد: ${file.name} (${mode === 'online' ? 'آنلاین' : 'آفلاین'}، ${source} ← ${target})`);
   let started;
   try {
-    const query = new URLSearchParams({ name: file.name, mode, target: 'fa', source: 'auto' });
+    const query = new URLSearchParams({ name: file.name, mode, target, source });
     const response = await rawFetch(`/v1/video/dub?${query}`, {
       method: 'POST',
       headers: { 'content-type': 'application/octet-stream' },
@@ -728,7 +792,11 @@ $('video-online-box').addEventListener('submit', (event) => {
 });
 $('video-mode').addEventListener('change', () => {
   $('video-online-box').classList.toggle('hidden', $('video-mode').value !== 'online');
+  rememberPanelChoices();
 });
+$('setup-profile').addEventListener('change', refreshSetupPlan);
+$('video-source').addEventListener('change', refreshSetupPlan);
+$('video-target').addEventListener('change', refreshSetupPlan);
 $('btn-online-save').addEventListener('click', () => saveOnlineSettings(false));
 $('btn-online-test').addEventListener('click', testOnline);
 $('btn-video-dub').addEventListener('click', startVideoDub);
@@ -808,11 +876,14 @@ async function boot() {
   try {
     await pair();
     $('port').textContent = location.port;
+    restorePanelChoices();
     const status = await refresh();
     loadVideoInfo();
     refreshOutputs();
+    await refreshSetupPlan();
     if (!status.ready) {
-      runSetup({ automatic: true });
+      setNote('حجم مدل بالا مشخص است؛ برای شروع دانلود دکمه نصب را بزنید.');
+      log('دانلود خودکار شروع نشد تا حجم مدل را ببینید و اگر خواستید سبک‌ترش کنید.');
     } else {
       setNote('همه‌ی قطعه‌ها نصب است.');
     }

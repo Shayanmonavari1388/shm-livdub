@@ -42,6 +42,13 @@ test('the control panel loads without a token but its data stays guarded', async
     const scriptText = await script.text();
     assert.match(scriptText, /\/v1\/shutdown/);
     assert.match(scriptText, /navigator\.clipboard/);
+    assert.match(html, /id="setup-profile"/);
+    assert.match(html, /خودکار بر اساس سیستم/);
+    assert.match(html, /id="video-source"/);
+    assert.match(html, /id="video-target"/);
+    assert.match(scriptText, /selectedProfile\(\)/);
+    assert.match(scriptText, /source, target/);
+    assert.doesNotMatch(scriptText, /runSetup\(\{ automatic: true \}\)/);
 
     assert.equal((await fetch(`${base}/v1/status`)).status, 401);
     assert.equal((await fetch(`${base}/v1/open-folder`, { method: 'POST' })).status, 401);

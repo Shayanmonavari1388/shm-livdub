@@ -241,3 +241,15 @@ test('an installed entry outside the catalogue and an empty map do not crash', (
   assert.deepEqual(installedModels({}, PROFILES.weak, { targetLang: 'fa' }), {});
   assert.equal(pickInstalledModel({}, 'translate', PROFILES.weak, { targetLang: 'fa' }), null);
 });
+
+
+test('automatic selection is light on a weak system and large on a strong system', () => {
+  const weak = recommend(PROFILES.weak, { profile: 'auto', targetLang: 'fa', sourceLang: 'auto' });
+  assert.equal(weak.profile, 'performance');
+  assert.equal(weak.stt.model.id, 'whisper-large-v3-turbo-q5');
+  assert.ok(weak.stt.model.downloadMb < 600);
+  const strong = recommend(PROFILES.pro, { profile: 'auto', targetLang: 'fa', sourceLang: 'auto' });
+  assert.equal(strong.profile, 'quality');
+  assert.equal(strong.stt.model.id, 'whisper-large-v3');
+  assert.ok(strong.stt.model.downloadMb > 3000);
+});
