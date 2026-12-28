@@ -71,8 +71,9 @@ jobs:
       - name: Bundle ffmpeg (Linux)
         run: |
           curl -fL --retry 3 -o /tmp/ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
-          mkdir -p runtime/native-bin
+          mkdir -p /tmp/ffmpeg-extract runtime/native-bin
           tar -xJf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg-extract
+          cp "$(find /tmp/ffmpeg-extract -name ffmpeg -type f | head -n 1)" runtime/native-bin/ffmpeg
           ls -lh runtime/native-bin/ffmpeg
           chmod +x runtime/native-bin/ffmpeg
           ./runtime/native-bin/ffmpeg -version | head -n 1
