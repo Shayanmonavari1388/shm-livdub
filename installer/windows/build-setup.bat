@@ -31,7 +31,7 @@ if not exist "%NODE_ZIP%" (
 rem --- app version from runtime\package.json ---
 set "APP_VERSION="
 for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "(Get-Content -Raw '%ROOT%\runtime\package.json' | ConvertFrom-Json).version"`) do set "APP_VERSION=%%V"
-if not defined APP_VERSION set "APP_VERSION=1.4.2"
+if not defined APP_VERSION set "APP_VERSION=1.4.3"
 echo Building Sh.M LiveDub Local Engine %APP_VERSION%
 
 rem --- clean staging ---
@@ -58,6 +58,19 @@ copy /y "%ROOT%\runtime\package.json" "%STAGE%\runtime\package.json" >nul
 copy /y "%ROOT%\runtime\package-lock.json" "%STAGE%\runtime\package-lock.json" >nul
 copy /y "%ROOT%\runtime\start-windows.cmd" "%STAGE%\runtime\start-windows.cmd" >nul
 "%STAGE%\node\node.exe" "%ROOT%\tools\restore-icons.mjs"
+
+rem --- native launcher: real .exe identity, icon and AppUserModelID ---
+set "CSC="
+if exist "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+if not defined CSC if exist "%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe" set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+if not defined CSC (
+  echo C# compiler csc.exe was not found; cannot build ShM-LiveDub.exe.
+  goto :fail
+)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "(Get-Content -Raw '%HERE%launcher.cs').Replace('__VERSION__', '%APP_VERSION%') | Set-Content -Encoding UTF8 '%STAGE%\launcher.cs'"
+"%CSC%" /nologo /target:winexe /platform:x64 /win32icon:"%ROOT%\installer\icons\shm-livdub.ico" /reference:System.Windows.Forms.dll /out:"%STAGE%\ShM-LiveDub.exe" "%STAGE%\launcher.cs"
+if errorlevel 1 goto :fail
+if not exist "%STAGE%\ShM-LiveDub.exe" goto :fail
 if not exist "%STAGE%\node\node.exe" goto :fail
 if not exist "%STAGE%\runtime\bin\livdub-runtime.js" goto :fail
 

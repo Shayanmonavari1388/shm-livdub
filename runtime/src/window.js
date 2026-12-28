@@ -41,7 +41,10 @@ function browserCandidates() {
  */
 export function openWindow(url) {
   if (process.env.LIVDUB_NO_OPEN === '1') return { ok: true, skipped: true };
-  const args = [`--app=${url}`, '--window-size=1180,860'];
+  const profile = process.platform === 'win32' && process.env.LOCALAPPDATA
+    ? join(process.env.LOCALAPPDATA, 'ShM LiveDub', 'panel-profile')
+    : '';
+  const args = [`--app=${url}`, '--window-size=1180,860', ...(profile ? [`--user-data-dir=${profile}`] : [])];
 
   if (process.platform === 'win32') {
     for (const candidate of browserCandidates()) {

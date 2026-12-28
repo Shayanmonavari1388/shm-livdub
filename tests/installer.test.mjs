@@ -9,7 +9,7 @@ const runtimeVersion = JSON.parse(readFileSync(join(root, 'runtime', 'package.js
 const issPath = join(root, 'installer', 'windows', 'livdub-runtime.iss');
 const iss = readFileSync(issPath, 'utf8');
 const bat = readFileSync(join(root, 'installer', 'windows', 'build-setup.bat'), 'utf8');
-const vbs = readFileSync(join(root, 'installer', 'windows', 'start-hidden.vbs'), 'utf8');
+const launcher = readFileSync(join(root, 'installer', 'windows', 'launcher.cs'), 'utf8');
 
 /** Windows keeps its files with CRLF; a .bat with LF can break cmd parsing. */
 function assertCrlf(text, name) {
@@ -30,13 +30,18 @@ test('the Inno Setup script carries the current runtime version and real files',
   assert.match(iss, /ArchitecturesAllowed=x64compatible/);
   assert.match(iss, /Name: "desktopicon"/);
   assert.match(iss, /Name: "autostart"/);
-  assert.match(iss, /\{userstartup\}/);
+  assert.ok(!iss.includes('wscript.exe'), 'shortcuts must not target Windows Script Host');
+  assert.match(iss, /AppUserModelID: "ShM\.LiveDub"/);
+  assert.match(iss, /CreateUninstallRegKey=yes/);
+  assert.match(iss, /UninstallDisplayIcon=\{app\}\\ShM-LiveDub\.exe/);
+  assert.match(iss, /CurrentVersion\\Run/);
+  assert.match(iss, /App Paths\\ShM-LiveDub\.exe/);
   assert.match(iss, /Flags: nowait postinstall skipifsilent/);
   assert.ok(iss.includes('Stop-Process') && iss.includes('livdub-runtime'), 'uninstall must stop only this engine');
 
   // Every local file the script points to must exist.
   const localFiles = [
-    join(root, 'installer', 'windows', 'start-hidden.vbs'),
+    join(root, 'installer', 'windows', 'launcher.cs'),
     join(root, 'installer', 'icons', 'shm-livdub.ico'),
     join(root, 'LICENSE'),
     join(root, 'README.md'),
@@ -63,11 +68,14 @@ test('the Windows .bat downloads Node once, stages the runtime and calls ISCC', 
   assert.match(bat, /xcopy "%ROOT%\\runtime\\bin"/);
   assert.match(bat, /copy \/y "%ROOT%\\runtime\\package\.json"/);
   assertCrlf(bat, 'build-setup.bat');
-  assertCrlf(vbs, 'start-hidden.vbs');
+  assertCrlf(launcher, 'launcher.cs');
+  assert.match(bat, /csc\.exe/);
+  assert.match(bat, /win32icon/);
+  assert.match(bat, /ShM-LiveDub\.exe/);
+  assert.match(launcher, /SetCurrentProcessExplicitAppUserModelID\("ShM\.LiveDub"\)/);
+  assert.match(launcher, /Path\.Combine\(here, "node", "node\.exe"\)/);
+  assert.match(launcher, /serve --open --quiet/);
   assertCrlf(readFileSync(join(root, 'runtime', 'start-windows.cmd'), 'utf8'), 'start-windows.cmd');
-  assert.match(vbs, /BuildPath\(here, "node\\node\.exe"\)/);
-  assert.match(vbs, /BuildPath\(here, "runtime\\bin\\livdub-runtime\.js"\)/);
-  assert.match(vbs, /shell\.Run """" & node & """ """ & cli & """ serve --open --quiet", 0, False/);
 });
 
 test('the installer icon is a valid multi-size ICO built from the extension icons', () => {
