@@ -71,9 +71,9 @@ jobs:
       - name: Bundle ffmpeg (Linux)
         run: |
           curl -fL --retry 3 -o /tmp/ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
-          mkdir -p /tmp/ffmpeg-extract runtime/native-bin
+          mkdir -p runtime/native-bin
           tar -xJf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg-extract
-          cp "$(find /tmp/ffmpeg-extract -name ffmpeg -type f | head -n 1)" runtime/native-bin/ffmpeg
+          ls -lh runtime/native-bin/ffmpeg
           chmod +x runtime/native-bin/ffmpeg
           ./runtime/native-bin/ffmpeg -version | head -n 1
       - name: Build extension, runtime and source zips
@@ -214,10 +214,10 @@ jobs:
           cp runtime/native-bin/tinyasr-cli dist/tinyasr-cli-darwin-x64
       - name: Bundle ffmpeg (macOS)
         run: |
-          curl -fL --retry 3 -o /tmp/ffmpeg.zip https://evermeet.cx/ffmpeg/getrelease/zip
-          mkdir -p /tmp/ffmpeg-extract runtime/native-bin
-          unzip -o /tmp/ffmpeg.zip -d /tmp/ffmpeg-extract
-          cp "$(find /tmp/ffmpeg-extract -name ffmpeg -type f | head -n 1)" runtime/native-bin/ffmpeg
+          curl -fL --retry 3 -o /tmp/ffmpeg.gz https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-x64.gz
+          mkdir -p runtime/native-bin
+          gzip -dc /tmp/ffmpeg.gz > runtime/native-bin/ffmpeg
+          ls -lh runtime/native-bin/ffmpeg
           chmod +x runtime/native-bin/ffmpeg
           ./runtime/native-bin/ffmpeg -version | head -n 1
       - name: Build the macOS desktop package (bundled Node.js)
