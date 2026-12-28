@@ -22,6 +22,7 @@ jobs:
           node-version: 24
       - run: npm ci --prefix runtime
       - run: npm run check
+- - run: chmod +x installer/linux/build-linux.sh
       - run: npm test
 
   packages:
