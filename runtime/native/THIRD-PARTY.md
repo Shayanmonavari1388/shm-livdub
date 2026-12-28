@@ -18,3 +18,14 @@ The English + Persian model pack (`en-fa.tzf.gz`, about 30 MB) and the
 Silero VAD file are downloaded by the local engine at setup time from the
 TelegramMessenger/TinyASR model repository, so speech recognition runs
 fully on the user's computer and no audio leaves the device.
+
+
+## ffmpeg
+
+Desktop packages bundle a static ffmpeg build for video dubbing
+(Windows: gyan.dev essentials build; Linux: johnvansickle.com static
+build; macOS: evermeet.cx build). ffmpeg is licensed under the
+GPL-3.0-or-later (builds include GPL components such as libx264).
+Source: https://ffmpeg.org/download.html and the build providers above.
+If ffmpeg is missing from an older install, LiveDub downloads the same
+build automatically when a video dub starts.

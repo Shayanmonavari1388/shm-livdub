@@ -17,11 +17,13 @@ import { fileURLToPath } from 'node:url';
 import { runCommand } from './hardware.js';
 
 export const ENGINE_BINARIES = {
-  stt: ['whisper-cli', 'whisper.cpp', 'main'],
-  tinyasr: ['tinyasr-cli', 'tinyasr-cli.exe'],
-  translate: ['llama-cli', 'llama-server'],
-  tts: ['piper'],
-  ffmpeg: ['ffmpeg'],
+  stt: ['whisper-cli.exe', 'whisper-cli', 'whisper.cpp', 'main.exe', 'main'],
+  tinyasr: ['tinyasr-cli.exe', 'tinyasr-cli'],
+  translate: ['llama-cli.exe', 'llama-cli', 'llama-server.exe', 'llama-server'],
+  tts: ['piper.exe', 'piper'],
+  // On Windows the bundled file is ffmpeg.exe; searching only for
+  // "ffmpeg" made a correctly installed copy look missing.
+  ffmpeg: ['ffmpeg.exe', 'ffmpeg'],
 };
 
 async function isExecutable(path) {

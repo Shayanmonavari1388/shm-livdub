@@ -17,7 +17,7 @@ if (!['windows', 'macos', 'linux'].includes(platform)) {
   process.exit(1);
 }
 const arch = process.arch; // x64 | arm64
-const version = '1.1.12';
+const version = '1.1.13';
 const name = `shm-livdub-${version}-${platform}-${arch}`;
 const out = join(root, 'dist', 'desktop', name);
 
@@ -47,26 +47,22 @@ const nodeName = platform === 'windows' ? 'node.exe' : 'node';
 await cp(process.execPath, join(out, 'node', nodeName));
 if (platform !== 'windows') await chmod(join(out, 'node', nodeName), 0o755);
 
-// Launchers.
-if (platform === 'windows') {
-  await writeFile(join(out, 'Start-LiveDub.cmd'),
-    '@echo off\r\nchcp 65001 >nul\r\ntitle Sh.M LiveDub - Local Engine\r\ncd /d "%~dp0"\r\n' +
-    '"%~dp0node\\node.exe" runtime\\bin\\livdub-runtime.js serve --open\r\npause\r\n');
-} else {
-  const launcher = platform === 'macos' ? 'Start-LiveDub.command' : 'start-livdub.sh';
-  await writeFile(join(out, launcher),
-    '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\n' +
-    'exec ./node/node runtime/bin/livdub-runtime.js serve --open\n');
-  await chmod(join(out, launcher), 0o755);
-}
-
+// Launchers: a real desktop app on every system, no script files to
+// double-click. Windows gets ShM-LiveDub.exe (compiled in CI from
+// installer/windows/launcher.cs), macOS a self-contained .app bundle,
+// Linux an installable app with menu entry, icon and desktop shortcut.
 if (platform === 'macos') {
-  // A real .app bundle so Finder, Dock and Launchpad show the new icon.
   const app = join(out, 'ShM-LiveDub.app', 'Contents');
+  const resources = join(app, 'Resources');
   await mkdir(join(app, 'MacOS'), { recursive: true });
-  await mkdir(join(app, 'Resources'), { recursive: true });
+  await mkdir(resources, { recursive: true });
+  // Everything the app needs lives inside the bundle, so the user can
+  // drag ShM-LiveDub.app to Applications or the Desktop and it works.
+  await cp(join(out, 'runtime'), join(resources, 'runtime'), { recursive: true });
+  await cp(join(out, 'node'), join(resources, 'node'), { recursive: true });
+  await cp(join(out, 'icons'), join(resources, 'icons'), { recursive: true });
   await cp(join(root, 'installer', 'icons', 'shm-livdub.icns'),
-    join(app, 'Resources', 'shm-livdub.icns'));
+    join(resources, 'shm-livdub.icns'));
   await writeFile(join(app, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -84,36 +80,47 @@ if (platform === 'macos') {
 </plist>
 `);
   await writeFile(join(app, 'MacOS', 'ShM-LiveDub'),
-    '#!/bin/sh\ncd "$(dirname "$0")/../../.." || exit 1\n' +
+    '#!/bin/sh\ncd "$(dirname "$0")/../Resources" || exit 1\n' +
     'exec ./node/node runtime/bin/livdub-runtime.js serve --open\n');
   await chmod(join(app, 'MacOS', 'ShM-LiveDub'), 0o755);
+  // The loose copies are inside the app now; keep only the extension
+  // folder at the top level for Chrome "Load unpacked".
+  await rm(join(out, 'runtime'), { recursive: true, force: true });
+  await rm(join(out, 'node'), { recursive: true, force: true });
+  await rm(join(out, 'icons'), { recursive: true, force: true });
 }
 
 if (platform === 'linux') {
-  await writeFile(join(out, 'shm-livdub.desktop'),
-    '[Desktop Entry]\nType=Application\nName=Sh.M LiveDub\n' +
-    'Comment=Live AI dubbing local engine\nExec=./start-livdub.sh\n' +
-    'Icon=icons/icon256.png\nTerminal=false\nCategories=AudioVideo;Audio;\n');
+  // install.sh copies the app, adds the menu entry with its icon and
+  // creates a desktop shortcut.
+  for (const file of ['install.sh', 'uninstall.sh', 'livdub-runtime']) {
+    await cp(join(root, 'installer', 'linux', file), join(out, file));
+    await chmod(join(out, file), 0o755);
+  }
+  await mkdir(join(out, 'node', 'bin'), { recursive: true });
+  await cp(join(out, 'node', 'node'), join(out, 'node', 'bin', 'node'));
+  await chmod(join(out, 'node', 'bin', 'node'), 0o755);
+  await rm(join(out, 'node', 'node'), { force: true });
 }
 
 await writeFile(join(out, 'README-INSTALL.txt'), `Sh.M LiveDub AI ${version} - ${platform} (${arch})
 Creator: Shayan Monavari - https://shayanmonavari.ir/
 
 ENGLISH
-1. Start the local engine: ${platform === 'windows' ? 'double-click Start-LiveDub.cmd' : platform === 'macos' ? 'double-click Start-LiveDub.command (first time: right-click > Open)' : 'run ./start-livdub.sh'}.
+1. Start the app: ${platform === 'windows' ? 'double-click ShM-LiveDub.exe (or use the Setup, which creates a desktop shortcut with the app icon)' : platform === 'macos' ? 'drag ShM-LiveDub.app to Applications or your Desktop, then double-click it (first time: right-click > Open)' : 'run ./install.sh once; it adds Sh.M LiveDub to your menu and Desktop with its icon, then click the desktop shortcut'}.
    The control panel opens at http://127.0.0.1:8747/ui
 2. Chrome extension: open chrome://extensions, enable Developer mode,
    choose "Load unpacked" and select the extension folder in this package.
 3. In the extension panel add your own API key, or choose the local engine.
-Node.js is bundled in the node folder; nothing else must be installed.
+Node.js and ffmpeg are bundled; nothing else must be installed.
 
 فارسی
-۱. موتور محلی را اجرا کنید: ${platform === 'windows' ? 'روی Start-LiveDub.cmd دوبار کلیک کنید' : platform === 'macos' ? 'روی Start-LiveDub.command دوبار کلیک کنید (بار اول: راست‌کلیک و Open)' : 'دستور ./start-livdub.sh را اجرا کنید'}.
+۱. برنامه را اجرا کنید: ${platform === 'windows' ? 'روی ShM-LiveDub.exe دوبار کلیک کنید (یا Setup را نصب کنید تا میان‌بر دسکتاپ با آیکون برنامه ساخته شود)' : platform === 'macos' ? 'برنامه ShM-LiveDub.app را به Applications یا دسکتاپ بکشید و دوبار کلیک کنید (بار اول: راست‌کلیک و Open)' : 'یک بار ./install.sh را اجرا کنید؛ Sh.M LiveDub با آیکون خودش به منو و دسکتاپ اضافه می‌شود، بعد روی میان‌بر دسکتاپ کلیک کنید'}.
    پنل کنترل در http://127.0.0.1:8747/ui باز می‌شود.
 ۲. افزونه کروم: در chrome://extensions حالت Developer mode را روشن کنید،
    Load unpacked را بزنید و پوشه extension همین بسته را انتخاب کنید.
 ۳. در پنل افزونه کلید API خودتان را وارد کنید یا موتور محلی را انتخاب کنید.
-Node.js داخل پوشه node همراه بسته است و نصب دیگری لازم نیست.
+Node.js و ffmpeg همراه برنامه‌اند و نصب دیگری لازم نیست.
 `);
 
 console.log(out);

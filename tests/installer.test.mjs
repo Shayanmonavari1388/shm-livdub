@@ -161,3 +161,25 @@ test('GitHub Actions runs the tests and builds every package', () => {
   assert.match(license, /Shayan Monavari/);
   assert.match(readFileSync(join(root, '.gitignore'), 'utf8'), /dist\//);
 });
+
+test('desktop packages are real apps and ffmpeg is bundled', () => {
+  const buildDesktop = readFileSync(join(root, 'tools', 'build-desktop.mjs'), 'utf8');
+  assert.ok(!buildDesktop.includes('Start-LiveDub.cmd'));
+  assert.ok(!buildDesktop.includes('Start-LiveDub.command'));
+  assert.match(buildDesktop, /ShM-LiveDub\.app/);
+  assert.match(buildDesktop, /ShM-LiveDub\.exe/);
+  assert.match(buildDesktop, /install\.sh/);
+  const workflow = readFileSync(join(root, '.github', 'workflows', 'release.yml'), 'utf8');
+  assert.match(workflow, /Bundle ffmpeg \(Windows\)/);
+  assert.match(workflow, /Bundle ffmpeg \(macOS\)/);
+  assert.match(workflow, /Bundle ffmpeg \(Linux\)/);
+  assert.match(workflow, /runtime\/native-bin\/ffmpeg\.exe/);
+  assert.ok(!iss.includes('desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: checkedonce'),
+    'desktop shortcut must be offered checked on every install');
+  const engines = readFileSync(join(root, 'runtime', 'src', 'engines.js'), 'utf8');
+  assert.match(engines, /ffmpeg: \['ffmpeg\.exe', 'ffmpeg'\]/);
+  const setup = readFileSync(join(root, 'runtime', 'src', 'setup.js'), 'utf8');
+  assert.match(setup, /export async function ensureFfmpeg/);
+  const server = readFileSync(join(root, 'runtime', 'src', 'server.js'), 'utf8');
+  assert.match(server, /ensureFfmpeg\(\{/);
+});

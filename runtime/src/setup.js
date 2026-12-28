@@ -13,7 +13,7 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { pipeline as streamPipeline } from 'node:stream/promises';
 import { downloadFile } from './downloader.js';
-import { detectEngines } from './engines.js';
+import { detectEngines, findProgram, ENGINE_BINARIES } from './engines.js';
 import { detectHardware } from './hardware.js';
 import { recommend, installedModels, AUTO_PROFILE } from './recommend.js';
 import { getModel, commercialStatus } from './registry.js';
@@ -45,13 +45,47 @@ export const PIPER_URLS = {
 
 /** ffmpeg is needed to dub video files (sound out, dubbed sound in). */
 export const FFMPEG_URLS = {
-  win32: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip',
-  linux: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz',
-  darwin: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-macos64-gpl.zip',
+  win32: 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip',
+  linux: 'https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz',
+  darwin: 'https://evermeet.cx/ffmpeg/getrelease/zip',
 };
 
+/**
+ * Make sure ffmpeg exists, downloading only ffmpeg when it does not.
+ * Video dubbing calls this by itself, so the user never has to run the
+ * full model setup just to dub one video. Desktop packages already
+ * bundle ffmpeg in runtime/native-bin, so this is only a fallback.
+ */
+export async function ensureFfmpeg({
+  dir,
+  platform = process.platform,
+  log = () => {},
+  download = downloadFile,
+} = {}) {
+  const binDir = join(dir, 'bin');
+  const before = await detectEngines({ binDirs: [binDir] });
+  if (before.ffmpeg.available) return before.ffmpeg.path;
+  const url = FFMPEG_URLS[platformKey(platform)];
+  if (!url) throw new Error('ffmpeg-has-no-build-for-this-os');
+  await fs.mkdir(binDir, { recursive: true });
+  const archive = join(binDir, platformKey(platform) === 'linux' ? 'ffmpeg.tar.xz' : 'ffmpeg.zip');
+  log('در حال نصب خودکار ffmpeg…');
+  await download({ url, dest: archive, onProgress: (event) => log(`  ffmpeg ${progressText(event)}`) });
+  const extractDir = join(binDir, 'ffmpeg-extract');
+  await fs.rm(extractDir, { recursive: true, force: true });
+  await extractArchive(archive, extractDir, platform);
+  const found = await findProgram(extractDir, ENGINE_BINARIES.ffmpeg, 4);
+  if (!found) throw new Error('ffmpeg-missing');
+  const target = join(binDir, platformKey(platform) === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  await fs.copyFile(found, target);
+  if (platformKey(platform) !== 'win32') await fs.chmod(target, 0o755);
+  await fs.rm(extractDir, { recursive: true, force: true });
+  await fs.rm(archive, { force: true });
+  return target;
+}
+
 /** LiveDub release that carries the prebuilt TinyASR command-line engine. */
-export const TINYASR_RELEASE_TAG = 'v1.1.12';
+export const TINYASR_RELEASE_TAG = 'v1.1.13';
 
 /** Download URL of the TinyASR engine for one operating system and CPU. */
 export function tinyAsrEngineUrl(platform = process.platform, arch = process.arch) {
@@ -232,9 +266,9 @@ export async function ensureEngines({
         if (!url) throw new Error('piper-has-no-build-for-this-os');
         name = url.split('/').pop();
       } else if (stage === 'ffmpeg') {
-        url = FFMPEG_URLS[platformKey(platform)];
-        if (!url) throw new Error('ffmpeg-has-no-build-for-this-os');
-        name = url.split('/').pop();
+        await ensureFfmpeg({ dir, platform, log, download });
+        report.downloaded.push(stage);
+        continue;
       } else {
         const source = ENGINE_SOURCES[stage];
         const releases = await fetchReleases(source.repo);

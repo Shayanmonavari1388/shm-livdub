@@ -42,6 +42,15 @@ EOF
 write_entry "$APPS/shm-livdub.desktop"
 chmod +x "$APPS/shm-livdub.desktop"
 
+# Real desktop shortcut with the app icon, like Windows and macOS.
+DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
+if [ -n "$DESKTOP_DIR" ]; then
+  mkdir -p "$DESKTOP_DIR"
+  write_entry "$DESKTOP_DIR/Sh.M LiveDub.desktop"
+  chmod +x "$DESKTOP_DIR/Sh.M LiveDub.desktop"
+  echo "Desktop shortcut: $DESKTOP_DIR/Sh.M LiveDub.desktop"
+fi
+
 if [ "${1:-}" = "--autostart" ]; then
   mkdir -p "$AUTOSTART_DIR"
   write_entry "$AUTOSTART_DIR/shm-livdub.desktop"

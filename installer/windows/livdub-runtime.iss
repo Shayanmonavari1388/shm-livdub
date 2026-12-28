@@ -3,7 +3,7 @@
 ; It downloads Node.js, copies the runtime into staging\ and passes AppVersion.
 
 #ifndef AppVersion
-  #define AppVersion "1.4.5"
+  #define AppVersion "1.4.6"
 #endif
 
 #define AppName "Sh.M LiveDub"
@@ -48,7 +48,7 @@ LicenseFile=..\..\LICENSE
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: checkedonce
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
 Name: "autostart"; Description: "Start the engine when Windows starts"; GroupDescription: "Startup:"; Flags: checkedonce
 
 [Files]

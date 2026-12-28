@@ -26,7 +26,7 @@ import {
 } from './registry.js';
 import { recommend, recommendAll, installedModels, AUTO_PROFILE } from './recommend.js';
 import { downloadFile, createJob } from './downloader.js';
-import { runSetup, downloadModelFiles, ensureEngines } from './setup.js';
+import { runSetup, downloadModelFiles, ensureEngines, ensureFfmpeg } from './setup.js';
 import { WarmPool } from './warm.js';
 import { dubVideo, safeBaseName } from './video.js';
 import {
@@ -49,7 +49,7 @@ import {
 } from './pipeline.js';
 
 export const DEFAULT_PORT = 8747;
-export const RUNTIME_VERSION = '1.4.5';
+export const RUNTIME_VERSION = '1.4.6';
 
 export function homeDir() {
   return process.env.LIVDUB_HOME || join(homedir(), '.shm-livdub');
@@ -557,10 +557,8 @@ export async function createRuntimeServer({
         const name = basename(url.searchParams.get('name') || 'video.mp4').slice(0, 160) || 'video.mp4';
         const ext = /^\.[a-z0-9]{1,8}$/i.test(extname(name)) ? extname(name).toLowerCase() : '.mp4';
         const state = await readiness({ source, target });
-        if (!state.engines.ffmpeg.available) {
-          json(res, 503, { ok: false, error: 'ffmpeg-missing' });
-          return;
-        }
+        // ffmpeg ships with the desktop packages; if an older install
+        // has none, the job below downloads only ffmpeg by itself.
         let online = null;
         if (mode === 'online') {
           online = await readOnlineConfig(homeDir());
@@ -600,7 +598,12 @@ export async function createRuntimeServer({
         const work = async () => {
           try {
             const hw = await hardware();
-            const ffmpegPath = state.engines.ffmpeg.path;
+            const ffmpegPath = state.engines.ffmpeg.available
+              ? state.engines.ffmpeg.path
+              : await ensureFfmpeg({
+                  dir,
+                  log: (line) => { job.current = String(line).slice(0, 200); },
+                });
             let dubPipeline;
             if (mode === 'online') {
               dubPipeline = new OnlinePipeline(online, { sourceLang: source, targetLang: target, ffmpegPath });

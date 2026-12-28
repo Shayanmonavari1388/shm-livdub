@@ -555,7 +555,7 @@ async function loadVideoInfo() {
     $('online-key').placeholder = online.hasKey ? `ذخیره شده (${online.keyHint})` : 'کلید API';
     $('online-state').textContent = online.configured ? 'تنظیمات آنلاین ذخیره شده است.' : 'تنظیمات آنلاین کامل نیست.';
     if (!info.ffmpeg) {
-      $('video-hint').textContent = 'ffmpeg نصب نیست. برای دوبله‌ی ویدیو، دکمه‌ی نصب خودکار بالا را بزنید.';
+      $('video-hint').textContent = 'ffmpeg همراه برنامه است و اگر نباشد، هنگام دوبله خودکار نصب می‌شود.';
     } else if (!info.offline.ready) {
       $('video-hint').textContent = 'روش آفلاین به مدل محلی نیاز دارد؛ روش آنلاین به مدل محلی نیاز ندارد.';
     }
@@ -626,7 +626,7 @@ async function followVideoJob(id) {
 function videoStartError(data, status) {
   const messages = {
     'not-ready': () => `مدل‌های محلی آماده نیست: ${translateList(data.missing, RUNTIME_FIELDS_FA)}`,
-    'ffmpeg-missing': () => 'ffmpeg نصب نیست. اول نصب خودکار را اجرا کنید.',
+    'ffmpeg-missing': () => 'نصب خودکار ffmpeg کامل نشد؛ اینترنت را بررسی و دوباره تلاش کنید.',
     'online-config-missing': () => `تنظیمات آنلاین کم است: ${translateList(data.missing, ONLINE_FIELDS_FA)}`,
     'empty-upload': () => 'فایل ویدیو خالی است.',
     busy: () => 'یک کار دیگر در حال اجراست. کمی صبر کنید.',
@@ -637,7 +637,7 @@ function videoStartError(data, status) {
 function videoJobError(message) {
   const text = String(message || '');
   if (text.includes('no-audio')) return 'در این ویدیو صدایی پیدا نشد.';
-  if (text.includes('ffmpeg-missing')) return 'ffmpeg نصب نیست.';
+  if (text.includes('ffmpeg-missing')) return 'نصب خودکار ffmpeg کامل نشد؛ اینترنت را بررسی و دوباره تلاش کنید.';
   if (text.includes('online-config-missing')) return onlineErrorText(text);
   return text.split('\n')[0].slice(0, 160);
 }

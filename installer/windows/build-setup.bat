@@ -31,7 +31,7 @@ if not exist "%NODE_ZIP%" (
 rem --- app version from runtime\package.json ---
 set "APP_VERSION="
 for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "(Get-Content -Raw '%ROOT%\runtime\package.json' | ConvertFrom-Json).version"`) do set "APP_VERSION=%%V"
-if not defined APP_VERSION set "APP_VERSION=1.4.5"
+if not defined APP_VERSION set "APP_VERSION=1.4.6"
 echo Building Sh.M LiveDub Local Engine %APP_VERSION%
 
 rem --- clean staging ---
