@@ -1,6 +1,6 @@
 {
   "name": "shm-livdub-ai",
-  "version": "1.1.9",
+  "version": "1.1.10",
   "private": true,
   "type": "module",
   "description": "Sh.M LiveDub AI - live AI dubbing extension for Chrome (MV3)",

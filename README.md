@@ -4,9 +4,9 @@
 
 Get the latest release: https://github.com/Shayanmonavari1388/shm-livdub/releases/latest
 
-- **Windows:** `ShM-LiveDub-Setup-*.exe` installer, or portable `shm-livdub-1.1.9-windows-x64.zip` — unzip and double-click `Start-LiveDub.cmd`.
-- **macOS (Apple Silicon):** `shm-livdub-1.1.9-macos-arm64.zip` — unzip and double-click `Start-LiveDub.command` (first time: right-click → Open).
-- **Linux:** `shm-livdub-local-runtime_*_amd64.deb`, or `shm-livdub-1.1.9-linux-x64.tar.gz` — extract and run `./start-livdub.sh`.
+- **Windows:** `ShM-LiveDub-Setup-*.exe` installer, or portable `shm-livdub-1.1.10-windows-x64.zip` — unzip and double-click `Start-LiveDub.cmd`.
+- **macOS (Apple Silicon):** `shm-livdub-1.1.10-macos-arm64.zip` — unzip and double-click `Start-LiveDub.command` (first time: right-click → Open).
+- **Linux:** `shm-livdub-local-runtime_*_amd64.deb`, or `shm-livdub-1.1.10-linux-x64.tar.gz` — extract and run `./start-livdub.sh`.
 - **Chrome extension:** `shm-livdub-ai-1.1.6.zip` — unzip, open `chrome://extensions`, enable Developer mode, Load unpacked, select the `extension` folder.
 - **Android:** APK in the release assets (Android 10+).
 
@@ -18,9 +18,9 @@ Node.js is bundled in every desktop package. After starting the engine, the cont
 
 آخرین نسخه: https://github.com/Shayanmonavari1388/shm-livdub/releases/latest
 
-- **ویندوز:** نصب‌کننده `ShM-LiveDub-Setup-*.exe` یا بسته قابل‌حمل `shm-livdub-1.1.9-windows-x64.zip` — باز کنید و روی `Start-LiveDub.cmd` دوبار کلیک کنید.
-- **مک (Apple Silicon):** فایل `shm-livdub-1.1.9-macos-arm64.zip` — باز کنید و روی `Start-LiveDub.command` دوبار کلیک کنید (بار اول: راست‌کلیک و Open).
-- **لینوکس:** فایل `shm-livdub-local-runtime_*_amd64.deb` یا `shm-livdub-1.1.9-linux-x64.tar.gz` — باز کنید و `./start-livdub.sh` را اجرا کنید.
+- **ویندوز:** نصب‌کننده `ShM-LiveDub-Setup-*.exe` یا بسته قابل‌حمل `shm-livdub-1.1.10-windows-x64.zip` — باز کنید و روی `Start-LiveDub.cmd` دوبار کلیک کنید.
+- **مک (Apple Silicon):** فایل `shm-livdub-1.1.10-macos-arm64.zip` — باز کنید و روی `Start-LiveDub.command` دوبار کلیک کنید (بار اول: راست‌کلیک و Open).
+- **لینوکس:** فایل `shm-livdub-local-runtime_*_amd64.deb` یا `shm-livdub-1.1.10-linux-x64.tar.gz` — باز کنید و `./start-livdub.sh` را اجرا کنید.
 - **افزونه کروم:** فایل `shm-livdub-ai-1.1.6.zip` — باز کنید، در `chrome://extensions` حالت Developer mode را روشن کنید، Load unpacked را بزنید و پوشه `extension` را انتخاب کنید.
 - **اندروید:** فایل APK در دارایی‌های ریلیز (اندروید ۱۰ به بالا).
 
