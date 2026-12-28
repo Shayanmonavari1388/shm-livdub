@@ -42,7 +42,7 @@ jobs:
       - name: Build the Linux desktop package (bundled Node.js)
         run: |
           node tools/build-desktop.mjs linux
-          cd dist/desktop && tar -czf ../shm-livdub-1.1.6.1-linux-x64.tar.gz shm-livdub-1.1.6.1-linux-x64
+          cd dist/desktop && tar -czf ../shm-livdub-1.1.7-linux-x64.tar.gz shm-livdub-1.1.7-linux-x64
       - name: Rebuild the complete zip so it includes the Linux packages
         run: node tools/pack.mjs
       - uses: actions/upload-artifact@v4
@@ -65,7 +65,9 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: platforms;android-34 build-tools;34.0.0
+          packages: |
+            platforms;android-34
+            build-tools;34.0.0
       - name: Build the Android APK
         run: bash android/build-apk.sh
       - uses: actions/upload-artifact@v4
@@ -91,13 +93,13 @@ jobs:
         shell: pwsh
         run: |
           node tools/build-desktop.mjs windows
-          Compress-Archive -Path dist/desktop/shm-livdub-1.1.6.1-windows-x64 -DestinationPath dist/shm-livdub-1.1.6.1-windows-x64.zip
+          Compress-Archive -Path dist/desktop/shm-livdub-1.1.7-windows-x64 -DestinationPath dist/shm-livdub-1.1.7-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-setup
           path: |
             dist/*.exe
-            dist/shm-livdub-1.1.6.1-windows-x64.zip
+            dist/shm-livdub-1.1.7-windows-x64.zip
 
   macos-package:
     needs: test
@@ -112,14 +114,14 @@ jobs:
         run: |
           node tools/build-desktop.mjs macos
           cd dist/desktop
-          tar -czf ../shm-livdub-1.1.6.1-macos-arm64.tar.gz shm-livdub-1.1.6.1-macos-arm64
-          zip -qry ../shm-livdub-1.1.6.1-macos-arm64.zip shm-livdub-1.1.6.1-macos-arm64
+          tar -czf ../shm-livdub-1.1.7-macos-arm64.tar.gz shm-livdub-1.1.7-macos-arm64
+          zip -qry ../shm-livdub-1.1.7-macos-arm64.zip shm-livdub-1.1.7-macos-arm64
       - uses: actions/upload-artifact@v4
         with:
           name: macos-package
           path: |
-            dist/shm-livdub-1.1.6.1-macos-arm64.tar.gz
-            dist/shm-livdub-1.1.6.1-macos-arm64.zip
+            dist/shm-livdub-1.1.7-macos-arm64.tar.gz
+            dist/shm-livdub-1.1.7-macos-arm64.zip
 
   github-release:
     needs: [packages, windows-setup, macos-package, android-apk]
@@ -140,8 +142,8 @@ jobs:
           cat ../SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.6.1
-          name: Sh.M LiveDub AI v1.1.6.1
+          tag_name: v1.1.7
+          name: Sh.M LiveDub AI v1.1.7
           body_path: RELEASE-NOTES.md
           files: |
             artifacts/**/*
