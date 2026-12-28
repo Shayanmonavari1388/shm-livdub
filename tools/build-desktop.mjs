@@ -17,7 +17,7 @@ if (!['windows', 'macos', 'linux'].includes(platform)) {
   process.exit(1);
 }
 const arch = process.arch; // x64 | arm64
-const version = '1.1.10';
+const version = '1.1.11';
 const name = `shm-livdub-${version}-${platform}-${arch}`;
 const out = join(root, 'dist', 'desktop', name);
 
@@ -33,6 +33,14 @@ for (const doc of ['tutorial-fa.md', 'install-fa.md', 'desktop-apps-fa.md', 'loc
   if (existsSync(src)) await cp(src, join(out, 'docs', doc));
 }
 await cp(join(root, 'LICENSE'), join(out, 'LICENSE'));
+
+// The new Sh.M LiveDub icon ships in every desktop package.
+await mkdir(join(out, 'icons'), { recursive: true });
+for (const icon of ['shm-livdub.png', 'shm-livdub.ico', 'shm-livdub.icns',
+  'icon16.png', 'icon24.png', 'icon32.png', 'icon48.png', 'icon64.png',
+  'icon128.png', 'icon256.png', 'icon512.png']) {
+  await cp(join(root, 'installer', 'icons', icon), join(out, 'icons', icon));
+}
 
 // Bundled Node.js runtime for this OS/architecture.
 const nodeName = platform === 'windows' ? 'node.exe' : 'node';
@@ -50,6 +58,42 @@ if (platform === 'windows') {
     '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\n' +
     'exec ./node/node runtime/bin/livdub-runtime.js serve --open\n');
   await chmod(join(out, launcher), 0o755);
+}
+
+if (platform === 'macos') {
+  // A real .app bundle so Finder, Dock and Launchpad show the new icon.
+  const app = join(out, 'ShM-LiveDub.app', 'Contents');
+  await mkdir(join(app, 'MacOS'), { recursive: true });
+  await mkdir(join(app, 'Resources'), { recursive: true });
+  await cp(join(root, 'installer', 'icons', 'shm-livdub.icns'),
+    join(app, 'Resources', 'shm-livdub.icns'));
+  await writeFile(join(app, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Sh.M LiveDub</string>
+  <key>CFBundleDisplayName</key><string>Sh.M LiveDub</string>
+  <key>CFBundleIdentifier</key><string>ir.shayanmonavari.livdub</string>
+  <key>CFBundleVersion</key><string>${version}</string>
+  <key>CFBundleShortVersionString</key><string>${version}</string>
+  <key>CFBundleExecutable</key><string>ShM-LiveDub</string>
+  <key>CFBundleIconFile</key><string>shm-livdub</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+</dict>
+</plist>
+`);
+  await writeFile(join(app, 'MacOS', 'ShM-LiveDub'),
+    '#!/bin/sh\ncd "$(dirname "$0")/../../.." || exit 1\n' +
+    'exec ./node/node runtime/bin/livdub-runtime.js serve --open\n');
+  await chmod(join(app, 'MacOS', 'ShM-LiveDub'), 0o755);
+}
+
+if (platform === 'linux') {
+  await writeFile(join(out, 'shm-livdub.desktop'),
+    '[Desktop Entry]\nType=Application\nName=Sh.M LiveDub\n' +
+    'Comment=Live AI dubbing local engine\nExec=./start-livdub.sh\n' +
+    'Icon=icons/icon256.png\nTerminal=false\nCategories=AudioVideo;Audio;\n');
 }
 
 await writeFile(join(out, 'README-INSTALL.txt'), `Sh.M LiveDub AI ${version} - ${platform} (${arch})

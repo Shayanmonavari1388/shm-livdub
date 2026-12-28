@@ -47,7 +47,10 @@ cp "$STAGE/livdub-runtime" "$STAGE/LICENSE" "$STAGE/README.txt" "$PKG/opt/shm-li
 chmod 755 "$PKG/opt/shm-livdub/livdub-runtime" "$PKG/opt/shm-livdub/node/bin/node"
 ln -s /opt/shm-livdub/livdub-runtime "$PKG/usr/bin/livdub-runtime"
 
-cp "$STAGE/icons/shm-livdub.png" "$PKG/usr/share/icons/hicolor/128x128/apps/shm-livdub.png"
+for size in 16 24 32 48 64 128 256 512; do
+  mkdir -p "$PKG/usr/share/icons/hicolor/${size}x${size}/apps"
+  cp "$STAGE/icons/icon${size}.png" "$PKG/usr/share/icons/hicolor/${size}x${size}/apps/shm-livdub.png"
+done
 cp "$STAGE/LICENSE" "$PKG/usr/share/doc/shm-livdub-local-runtime/copyright"
 cp "$STAGE/README.txt" "$PKG/usr/share/doc/shm-livdub-local-runtime/README.txt"
 
@@ -109,6 +112,8 @@ exit 0
 EOF
 chmod 755 "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/postrm"
 
+chmod 0755 "$PKG" "$PKG/DEBIAN"; chmod g-s "$PKG" "$PKG/DEBIAN"
+chmod -R go+rX "$PKG"
 dpkg-deb --root-owner-group -Zxz --build "$PKG" "$OUT"
 # The unpacked tree is large; the .deb is the deliverable.
 rm -rf "$PKG"

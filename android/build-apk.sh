@@ -29,7 +29,11 @@ PLATFORM_DIR="$ANDROID_HOME/platforms/$(ls "$ANDROID_HOME/platforms" | sort -V |
 PLATFORM="$PLATFORM_DIR/android.jar"
 export PATH="$JAVA_HOME/bin:$PATH"
 
-if command -v node >/dev/null 2>&1; then node "$ROOT/tools/restore-icons.mjs"; fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "node is required so the current LiveDub icon is restored before building the APK" >&2
+  exit 1
+fi
+node "$ROOT/tools/restore-icons.mjs"
 VERSION="1.0.0"
 APP="$ROOT/android/app/src/main"
 OUT="$ROOT/build/android"

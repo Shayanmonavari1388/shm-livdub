@@ -53,6 +53,7 @@ cp "$HERE/livdub-runtime" "$HERE/install.sh" "$HERE/uninstall.sh" "$DIR/"
 chmod +x "$DIR/livdub-runtime" "$DIR/install.sh" "$DIR/uninstall.sh"
 cp "$HERE/README.txt" "$DIR/README.txt"
 cp "$ROOT/installer/icons/shm-livdub.png" "$DIR/icons/shm-livdub.png"
+cp "$ROOT"/installer/icons/icon*.png "$DIR/icons/"
 cp "$ROOT/LICENSE" "$DIR/LICENSE"
 
 tar -C "$STAGE" -czf "$ROOT/dist/$NAME.tar.gz" "$NAME"
