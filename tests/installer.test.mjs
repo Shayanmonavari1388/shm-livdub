@@ -75,7 +75,7 @@ test('the installer icon is a valid multi-size ICO built from the extension icon
   assert.equal(ico.readUInt16LE(0), 0);
   assert.equal(ico.readUInt16LE(2), 1);
   const count = ico.readUInt16LE(4);
-  assert.equal(count, 4);
+  assert.equal(count, 7);
   for (let index = 0; index < count; index += 1) {
     const entry = 6 + index * 16;
     const size = ico.readUInt32LE(entry + 8);

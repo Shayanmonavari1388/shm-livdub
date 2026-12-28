@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = join(root, 'extension', 'icons');
 const outDir = join(root, 'installer', 'icons');
-const sizes = [16, 32, 48, 128];
+const sizes = [16, 24, 32, 48, 64, 128, 256];
 
 mkdirSync(outDir, { recursive: true });
 

@@ -7,6 +7,9 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
+import { restoreIcons } from './restore-icons.mjs';
+
+restoreIcons();
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let failures = 0;
 

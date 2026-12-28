@@ -31,7 +31,7 @@ if not exist "%NODE_ZIP%" (
 rem --- app version from runtime\package.json ---
 set "APP_VERSION="
 for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "(Get-Content -Raw '%ROOT%\runtime\package.json' | ConvertFrom-Json).version"`) do set "APP_VERSION=%%V"
-if not defined APP_VERSION set "APP_VERSION=1.4.0"
+if not defined APP_VERSION set "APP_VERSION=1.4.1"
 echo Building Sh.M LiveDub Local Engine %APP_VERSION%
 
 rem --- clean staging ---
@@ -57,6 +57,7 @@ xcopy "%ROOT%\runtime\node_modules" "%STAGE%\runtime\node_modules" /E /I /Y /Q >
 copy /y "%ROOT%\runtime\package.json" "%STAGE%\runtime\package.json" >nul
 copy /y "%ROOT%\runtime\package-lock.json" "%STAGE%\runtime\package-lock.json" >nul
 copy /y "%ROOT%\runtime\start-windows.cmd" "%STAGE%\runtime\start-windows.cmd" >nul
+"%STAGE%\node\node.exe" "%ROOT%\tools\restore-icons.mjs"
 if not exist "%STAGE%\node\node.exe" goto :fail
 if not exist "%STAGE%\runtime\bin\livdub-runtime.js" goto :fail
 

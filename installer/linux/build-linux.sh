@@ -25,6 +25,7 @@ NAME="shm-livdub-local-runtime-$VERSION-linux-$ARCH"
 DIR="$STAGE/$NAME"
 NODE_TAR="$CACHE/node-$NODE_VERSION-linux-$ARCH.tar.gz"
 
+if command -v node >/dev/null 2>&1; then node "$ROOT/tools/restore-icons.mjs"; fi
 mkdir -p "$CACHE" "$STAGE" "$ROOT/dist"
 
 if [ ! -f "$NODE_TAR" ]; then

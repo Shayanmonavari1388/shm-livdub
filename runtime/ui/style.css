@@ -43,14 +43,11 @@ body {
 }
 
 .logo {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 14px;
-  background: linear-gradient(140deg, var(--accent), var(--accent-2));
-  color: #061124;
-  font-size: 20px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(139, 92, 246, 0.35);
 }
 
 .top h1 {

@@ -7,6 +7,9 @@ import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { restoreIcons } from './restore-icons.mjs';
+
+restoreIcons();
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const platform = process.argv[2];
 if (!['windows', 'macos', 'linux'].includes(platform)) {
@@ -14,7 +17,7 @@ if (!['windows', 'macos', 'linux'].includes(platform)) {
   process.exit(1);
 }
 const arch = process.arch; // x64 | arm64
-const version = '1.1.6.1';
+const version = '1.1.7';
 const name = `shm-livdub-${version}-${platform}-${arch}`;
 const out = join(root, 'dist', 'desktop', name);
 
