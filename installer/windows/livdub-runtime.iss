@@ -77,4 +77,4 @@ Type: files; Name: "{app}\start-hidden.vbs"
 Type: files; Name: "{userstartup}\Sh.M LiveDub.lnk"
 
 [UninstallRun]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-CimInstance Win32_Process | Where-Object { {$_.Name -eq 'node.exe' -and $_.CommandLine -like '*livdub-runtime*' } | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"""; Flags: runhidden; RunOnceId: "StopLocalEngine"
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-CimInstance Win32_Process | Where-Object {{$_.Name -eq 'node.exe' -and $_.CommandLine -like '*livdub-runtime*' } | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"""; Flags: runhidden; RunOnceId: "StopLocalEngine"
