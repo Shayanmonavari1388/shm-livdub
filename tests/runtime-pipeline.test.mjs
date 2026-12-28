@@ -15,6 +15,8 @@ import {
   writeInstalled,
   modelPath,
   tinyAsrLanguage,
+  cleanSpeechText,
+  speechChunks,
 } from '../runtime/src/pipeline.js';
 import { getModel } from '../runtime/src/registry.js';
 
@@ -242,6 +244,62 @@ test('the pipeline runs the TinyASR engine for the light model', async (t) => {
     });
     assert.equal(probe.missing.includes('stt-file'), false);
     assert.equal(probe.missing.includes('stt-engine'), false);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+
+test('speech text is one clean line and long lines are chunked for piper', () => {
+  assert.equal(cleanSpeechText('سلام\n«دوستان»\u0007'), 'سلام دوستان');
+  const chunks = speechChunks('این یک جمله بسیار طولانی است که باید برای صدا به بخش‌های کوچک‌تر تقسیم شود تا موتور صدا آن را بدون خطا بخواند و دوبله کامل شود. '.repeat(4));
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((chunk) => chunk.length <= 190));
+});
+
+test('a failing ganji voice falls back to another installed Persian voice', async () => {
+  const dir = await fs.mkdtemp(join(tmpdir(), 'livdub-piper-fallback-'));
+  try {
+    for (const [id, file] of [
+      ['piper-fa-ganji-medium', 'fa_IR-ganji-medium.onnx'],
+      ['piper-fa-gyro-medium', 'fa_IR-gyro-medium.onnx'],
+    ]) {
+      await fs.mkdir(join(dir, id), { recursive: true });
+      await fs.writeFile(join(dir, id, file), 'voice');
+      await fs.writeFile(join(dir, id, `${file}.json`), '{}');
+    }
+    // Fake piper: fails for ganji, writes a real WAV for gyro. It also
+    // records its arguments so the explicit config/espeak paths are proven.
+    const binDir = join(dir, 'bin', 'tts');
+    await fs.mkdir(join(binDir, 'espeak-ng-data'), { recursive: true });
+    const fake = join(binDir, 'piper');
+    await fs.writeFile(fake, `#!/usr/bin/env node
+const fs = require('fs');
+const args = process.argv.slice(2);
+fs.writeFileSync(${JSON.stringify(join(dir, 'piper-args.json'))}, JSON.stringify(args));
+if (args.join(' ').includes('ganji')) { console.error('ganji failed'); process.exit(1); }
+const out = args[args.indexOf('--output_file') + 1];
+const pcm = Buffer.alloc(4410);
+const header = Buffer.alloc(44);
+header.write('RIFF', 0); header.writeUInt32LE(36 + pcm.length, 4); header.write('WAVEfmt ', 8);
+header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+header.writeUInt32LE(22050, 24); header.writeUInt32LE(44100, 28); header.writeUInt16LE(2, 32);
+header.writeUInt16LE(16, 34); header.write('data', 36); header.writeUInt32LE(pcm.length, 40);
+let input = '';
+process.stdin.on('data', (chunk) => { input += chunk; });
+process.stdin.on('end', () => fs.writeFileSync(out, Buffer.concat([header, pcm])));
+`, { mode: 0o755 });
+    const pipeline = new LocalPipeline({
+      engines: { tts: { available: true, path: fake } },
+      models: { tts: getModel('piper-fa-ganji-medium') },
+      modelsDir: dir,
+      targetLang: 'fa',
+    });
+    const audio = await pipeline.speak('سلام دوستان');
+    assert.ok(audio.pcm.length > 0);
+    const args = JSON.parse(await fs.readFile(join(dir, 'piper-args.json'), 'utf8'));
+    assert.ok(args.includes('--config'), 'piper must get the voice config explicitly');
+    assert.ok(args.includes('--espeak_data'), 'piper must get the espeak data path explicitly');
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }

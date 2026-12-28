@@ -641,6 +641,7 @@ function videoJobError(message) {
   const text = String(message || '');
   if (text.includes('no-audio')) return 'در این ویدیو صدایی پیدا نشد.';
   if (text.includes('ffmpeg-missing')) return 'نصب خودکار ffmpeg کامل نشد؛ اینترنت را بررسی و دوباره تلاش کنید.';
+  if (text.includes('no-dub-segments') || text.includes('piper')) return 'صدای دوبله ساخته نشد؛ دکمه «فقط نصب پیش‌نیازها» را بزنید و دوباره تلاش کنید.';
   if (text.includes('online-config-missing')) return onlineErrorText(text);
   return text.split('\n')[0].slice(0, 160);
 }

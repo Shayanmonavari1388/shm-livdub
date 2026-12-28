@@ -45,6 +45,36 @@ export function normalizePersian(text) {
   return value;
 }
 
+
+/** Text piper can safely read: one line, no control or markup characters. */
+export function cleanSpeechText(text) {
+  return String(text || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/[«»"“”]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Split a long line so piper never receives one huge utterance. */
+export function speechChunks(text, maxChars = 180) {
+  const clean = cleanSpeechText(text);
+  if (!clean) return [];
+  const parts = clean.match(/[^.!?؟۔]+[.!?؟۔]?/g) || [clean];
+  const chunks = [];
+  for (const part of parts) {
+    let rest = part.trim();
+    while (rest.length > maxChars) {
+      let cut = rest.lastIndexOf(' ', maxChars);
+      if (cut < 40) cut = maxChars;
+      chunks.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) chunks.push(rest);
+  }
+  return chunks.filter(Boolean);
+}
+
 /* --------------------------- the pipeline -------------------------- */
 
 function modelsDirLayout(modelsDir) {
@@ -466,29 +496,116 @@ export class LocalPipeline {
   /** piper: text -> PCM16 at 22.05 kHz or the voice rate. */
   async speak(text, { targetMs = 0, signal = null } = {}) {
     throwIfCancelled(signal);
-    const first = await this.#speakOnce(text, 1, signal);
-    const spokenMs = durationMs(first.pcm, first.sampleRate);
-    // A dub that is much longer than its time window runs over the next line,
-    // so read it faster instead of cutting it.
-    if (!targetMs || spokenMs <= targetMs * 1.25) return first;
-    const scale = Math.max(0.6, Math.min(1, Number((targetMs / spokenMs).toFixed(2))));
-    if (scale >= 0.99) return first;
-    try {
-      return await this.#speakOnce(text, scale, signal);
-    } catch (error) {
-      if (signal && signal.aborted) throw cancelError();
-      return first;
+    const chunks = speechChunks(text);
+    if (!chunks.length) {
+      const error = new Error('no-speech-text');
+      error.code = 'no-speech';
+      throw error;
     }
+    const voices = await this.#voiceCandidates();
+    let lastError = null;
+    for (const voice of voices) {
+      try {
+        const pieces = [];
+        let sampleRate = 22050;
+        for (const chunk of chunks) {
+          const piece = await this.#speakOnce(chunk, 1, signal, voice);
+          if (!piece.pcm.length) throw new Error('piper-empty-audio');
+          pieces.push(piece.pcm);
+          sampleRate = piece.sampleRate;
+        }
+        const total = pieces.reduce((sum, piece) => sum + piece.length, 0);
+        const pcm = new Int16Array(total);
+        let offset = 0;
+        for (const piece of pieces) { pcm.set(piece, offset); offset += piece.length; }
+        const first = { pcm, sampleRate };
+        const spokenMs = durationMs(first.pcm, first.sampleRate);
+        if (!targetMs || spokenMs <= targetMs * 1.25) return first;
+        const scale = Math.max(0.6, Math.min(1, Number((targetMs / spokenMs).toFixed(2))));
+        if (scale >= 0.99) return first;
+        try {
+          const faster = [];
+          for (const chunk of chunks) faster.push((await this.#speakOnce(chunk, scale, signal, voice)).pcm);
+          const fastTotal = faster.reduce((sum, piece) => sum + piece.length, 0);
+          const fastPcm = new Int16Array(fastTotal);
+          let fastOffset = 0;
+          for (const piece of faster) { fastPcm.set(piece, fastOffset); fastOffset += piece.length; }
+          return { pcm: fastPcm, sampleRate };
+        } catch (error) {
+          if (signal && signal.aborted) throw cancelError();
+          return first;
+        }
+      } catch (error) {
+        if (signal && signal.aborted) throw cancelError();
+        lastError = error;
+        // A broken voice (for example fa_IR-ganji-medium on some Windows
+        // installs) must not kill the whole dub: try the next installed
+        // voice for this language before giving up.
+      }
+    }
+    throw lastError || new Error('piper-failed');
   }
 
-  async #speakOnce(text, lengthScale, signal = null) {
+  /** Selected voice first, then other installed voices for the language. */
+  async #voiceCandidates() {
+    const selected = this.modelFile('tts');
+    const candidates = [selected];
+    const prefix = this.targetLang === 'en' ? 'piper-en-' : 'piper-fa-';
+    const order = ['gyro', 'reza', 'ganji_adabi', 'ganji', 'lessac'];
+    try {
+      const entries = await fs.readdir(this.modelsDir, { withFileTypes: true });
+      const found = [];
+      for (const entry of entries) {
+        if (!entry.isDirectory() || !entry.name.startsWith(prefix)) continue;
+        const files = await fs.readdir(join(this.modelsDir, entry.name)).catch(() => []);
+        for (const file of files) {
+          if (!file.endsWith('.onnx')) continue;
+          const full = join(this.modelsDir, entry.name, file);
+          if (full !== selected && existsSync(`${full}.json`)) found.push(full);
+        }
+      }
+      found.sort((a, b) => {
+        const rank = (path) => {
+          const index = order.findIndex((name) => path.includes(name));
+          return index < 0 ? order.length : index;
+        };
+        return rank(a) - rank(b) || a.localeCompare(b);
+      });
+      candidates.push(...found);
+    } catch {
+      // Only the selected voice is available.
+    }
+    return candidates;
+  }
+
+  #espeakDataDir() {
+    const program = this.engines.tts && this.engines.tts.path;
+    if (!program) return null;
+    const libDir = dirname(program);
+    const candidates = [
+      join(libDir, 'espeak-ng-data'),
+      join(dirname(libDir), 'espeak-ng-data'),
+      join(this.modelsDir, 'bin', 'tts', 'espeak-ng-data'),
+      join(this.modelsDir, 'bin', 'tts', 'piper', 'espeak-ng-data'),
+      join(this.modelsDir, 'bin', 'espeak-ng-data'),
+    ];
+    return candidates.find((candidate) => existsSync(candidate)) || null;
+  }
+
+  async #speakOnce(text, lengthScale, signal = null, voice = null) {
     throwIfCancelled(signal);
-    const voice = this.modelFile('tts');
+    const voicePath = voice || this.modelFile('tts');
     const outPath = await this.#tempFile('.wav');
-    const args = ['--model', voice, '--output_file', outPath];
+    const args = ['--model', voicePath, '--output_file', outPath];
+    // Piper otherwise guesses the config and espeak data locations from
+    // the working directory, which is how piper.exe failed on Windows
+    // with fa_IR-ganji-medium even though both files were installed.
+    if (existsSync(`${voicePath}.json`)) args.push('--config', `${voicePath}.json`);
+    const espeakData = this.#espeakDataDir();
+    if (espeakData) args.push('--espeak_data', espeakData);
     if (lengthScale && lengthScale !== 1) args.push('--length_scale', String(lengthScale));
     try {
-      await this.#run(this.engines.tts.path, args, text, signal);
+      await this.#run(this.engines.tts.path, args, `${cleanSpeechText(text)}\n`, signal);
       throwIfCancelled(signal);
       const wav = await fs.readFile(outPath);
       return decodeWav(wav);
@@ -576,8 +693,8 @@ export class LocalPipeline {
     const libDir = dirname(file);
     const env = { ...process.env };
     // piper needs the espeak data that ships inside its archive.
-    if (existsSync(join(libDir, 'espeak-ng-data'))) {
-      env.ESPEAK_DATA_PATH = join(libDir, 'espeak-ng-data');
+    for (const candidate of [join(libDir, 'espeak-ng-data'), join(dirname(libDir), 'espeak-ng-data')]) {
+      if (existsSync(candidate)) { env.ESPEAK_DATA_PATH = candidate; break; }
     }
     if (process.platform === 'linux') {
       env.LD_LIBRARY_PATH = [libDir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
@@ -608,7 +725,7 @@ export class LocalPipeline {
       child = execFile(
         file,
         args,
-        { timeout: CLI_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', env },
+        { timeout: CLI_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', env, cwd: libDir },
         (error, stdout, stderr) => {
           if (signal) signal.removeEventListener('abort', onAbort);
           if (signal && signal.aborted) {
